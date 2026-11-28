@@ -1,0 +1,360 @@
+/* 獸潮防線 — 介面、操作與主迴圈 */
+(function () {
+  const TD = window.TD;
+  const T = TD.TILE;
+  const $ = (id) => document.getElementById(id);
+  const cv = $('game');
+  let game = new TD.Game();
+  const R = new TD.Renderer(cv);
+  const ui = { dragType: null, hover: null, selected: null, selectedMonster: null, speed: 1, paused: false, auto: false, started: false, autoT: 0, infoKey: '' };
+
+  /* ---------- 建造卡片 ---------- */
+  const build = $('build');
+  TD.TOWER_ORDER.forEach((id, i) => {
+    const d = TD.TOWERS[id];
+    const el = document.createElement('div');
+    el.className = 'card'; el.dataset.type = id; el.style.setProperty('--c', d.color);
+    el.innerHTML = `<span class="key">${i + 1}</span><canvas width="80" height="80"></canvas>
+      <div><div class="nm">${d.name}</div><div class="cost">$${d.cost} <span class="tag ${d.air ? 'air' : 'gnd'}">${d.air ? '對空+陸' : '僅對陸'}</span></div></div>`;
+    el.dataset.lock = `第 ${d.unlock} 波解鎖`;
+    TD.Sprites.towerIcon(el.querySelector('canvas'), id);
+    el.addEventListener('pointerdown', (e) => {
+      if (!game.isUnlocked(id)) return;
+      e.preventDefault();
+      startDrag(id);
+    });
+    el.addEventListener('pointerenter', () => { if (!ui.selected && !ui.selectedMonster) showTowerInfo(id, null); });
+    build.appendChild(el);
+  });
+
+  function startDrag(type) {
+    ui.dragType = type; ui.selected = null; ui.selectedMonster = null;
+    document.querySelectorAll('.card').forEach((c) => c.classList.toggle('sel', c.dataset.type === type));
+    showTowerInfo(type, null);
+  }
+  function endDrag() {
+    ui.dragType = null; ui.hover = null;
+    document.querySelectorAll('.card').forEach((c) => c.classList.remove('sel'));
+  }
+  function tileFromEvent(e) {
+    const r = cv.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return null;
+    const x = ((e.clientX - r.left) / r.width) * cv.width, y = ((e.clientY - r.top) / r.height) * cv.height;
+    return { c: Math.floor(x / T), r: Math.floor(y / T), x: x / T, y: y / T };
+  }
+  let dragMoved = false;
+  window.addEventListener('pointermove', (e) => {
+    if (!ui.dragType) return;
+    dragMoved = true;
+    ui.hover = tileFromEvent(e);
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!ui.dragType) return;
+    const tile = tileFromEvent(e);
+    if (tile && game.canPlace(ui.dragType, tile.c, tile.r)) {
+      const t = game.place(ui.dragType, tile.c, tile.r);
+      const type = ui.dragType;
+      // 按住 Shift 可以連續建造
+      if (e.shiftKey && game.money >= TD.TOWERS[type].cost) return;
+      endDrag();
+      if (t) selectTower(t);
+    } else if (tile) {
+      // 在畫面上放開但不能蓋：保持選取狀態，可以改用點擊放置
+      if (dragMoved) toast(game.money < TD.TOWERS[ui.dragType].cost ? '資金不足' : '這裡不能建造');
+    }
+    dragMoved = false;
+  });
+  cv.addEventListener('pointerdown', (e) => {
+    const tile = tileFromEvent(e);
+    if (!tile || ui.dragType) return;
+    const t = game.occupied[tile.c + ',' + tile.r];
+    if (t) { selectTower(t); return; }
+    // 點怪獸
+    let best = null, bd = 0.6;
+    for (const m of game.monsters) {
+      const d = Math.hypot(m.x - tile.x, m.y - tile.y);
+      if (d < Math.max(bd, m.def.size + 0.15) && (!best || d < bd)) { best = m; bd = d; }
+    }
+    if (best) { ui.selected = null; ui.selectedMonster = best.type; showMonsterInfo(best.type); return; }
+    ui.selected = null; ui.selectedMonster = null; ui.infoKey = '';
+    $('info').innerHTML = '<p class="hint">把滑鼠移到設施上可以看介紹；點地圖上的設施可以升級或拆除；點怪獸可以看弱點。</p>';
+  });
+  cv.addEventListener('pointermove', (e) => { if (ui.dragType) ui.hover = tileFromEvent(e); });
+  cv.addEventListener('contextmenu', (e) => { e.preventDefault(); endDrag(); });
+
+  function selectTower(t) { ui.selected = t; ui.selectedMonster = null; showTowerInfo(t.type, t); }
+
+  /* ---------- 資訊卡（側視圖＋屬性） ---------- */
+  function pct(v) { return Math.round(v * 100) + '%'; }
+  function showTowerInfo(type, t) {
+    const d = TD.TOWERS[type];
+    const lv = t ? t.level : 1;
+    const cur = { dmg: d.dmg * TD.levelMult(lv), rate: d.rate * TD.levelMult(lv) };
+    const nxt = lv < 5 ? { dmg: d.dmg * TD.levelMult(lv + 1), rate: d.rate * TD.levelMult(lv + 1) } : null;
+    const up = (a, b, f) => (b ? ` <span class="up">→ ${f(b)}</span>` : '');
+    const f1 = (v) => (Math.round(v * 10) / 10).toString();
+    const dmgLabel = type === 'prism' ? '每秒傷害' : '傷害';
+    const key = 'T' + type + (t ? t.id + ':' + t.level + ':' + (game.money >= game.upgradeCost(t)) : '');
+    if (ui.infoKey === key) return;
+    ui.infoKey = key;
+    $('info').style.setProperty('--c', d.color);
+    $('info').innerHTML = `
+      <div class="ic-head"><b style="color:${d.color}">${d.name}</b><span class="en">${d.en}</span>
+        <span class="tag ${d.air ? 'air' : 'gnd'}">${d.air ? '對空+陸' : '僅對陸'}</span>${t ? `<span style="margin-left:auto">Lv ${lv}</span>` : ''}</div>
+      <canvas class="side-cv" data-side="tower" data-type="${type}" width="560" height="300"></canvas>
+      <table class="st">
+        <tr><td>${dmgLabel}</td><td>${f1(cur.dmg)}${up(cur.dmg, nxt && nxt.dmg, f1)}</td></tr>
+        <tr><td>攻速</td><td>${f1(cur.rate)} 次/秒${up(cur.rate, nxt && nxt.rate, f1)}</td></tr>
+        <tr><td>射程</td><td>${d.range} 格（不能升級）</td></tr>
+        <tr><td>特殊效果</td><td>${d.trait}</td></tr>
+      </table>
+      <div class="sk ${lv >= 5 ? '' : 'off'}"><b>Lv5 技能：${d.skill}</b>${lv >= 5 ? '（已解鎖）' : ''}<br>${d.skillDesc}</div>
+      <div class="counter">${d.tip}</div>
+      ${t ? `<div class="btns">
+        <button id="bUp" ${lv >= 5 || game.money < game.upgradeCost(t) ? 'disabled' : ''}>${lv >= 5 ? '已滿級' : `升級 $${game.upgradeCost(t)} (U)`}</button>
+        <button id="bSell">拆除 +$${game.sellValue(t)} (S)</button></div>
+        <div style="font-size:11px;color:var(--dim);margin-top:4px">擊殺數：${t.kills}</div>` : `<div style="font-size:12px;color:var(--dim);margin-top:6px">建造費 $${d.cost}　升級加成：2級 +10%、3級 +15%、4級 +20%、5級 +15% 並解鎖技能</div>`}`;
+    if (t) {
+      $('bUp').onclick = () => { if (game.upgrade(t)) { ui.infoKey = ''; showTowerInfo(type, t); } };
+      $('bSell').onclick = () => { game.sell(t); ui.selected = null; ui.infoKey = ''; $('info').innerHTML = ''; };
+    }
+  }
+  function showMonsterInfo(type) {
+    const d = TD.MONSTERS[type];
+    const key = 'M' + type + game.wave;
+    if (ui.infoKey === key) return;
+    ui.infoKey = key;
+    const tier = TD.tierOf(Math.max(1, game.wave));
+    $('info').innerHTML = monsterCard(d, tier, true);
+  }
+  function monsterCard(d, tier, withCanvas) {
+    return `<div class="ic-head"><b style="color:${d.color}">${d.name}</b><span class="en">${d.en}</span>
+        <span class="rank ${d.rank}">${TD.RANK_NAME[d.rank]}</span>${d.air ? '<span class="tag air">空中</span>' : '<span class="tag gnd">地面</span>'}</div>
+      ${withCanvas ? `<canvas class="side-cv" data-side="monster" data-type="${d.id}" width="560" height="300"></canvas>` : ''}
+      <table class="st">
+        <tr><td>血量</td><td>${d.rank === 'elite' ? d.hp : Math.round(d.hp * TD.HP_TIER[tier])}${tier && d.rank !== 'elite' ? `（第 ${tier + 1} 階強化）` : ''}</td></tr>
+        <tr><td>移速</td><td>${d.speed} 格/秒</td></tr>
+        <tr><td>減傷</td><td>${pct(d.armor)}</td></tr>
+        <tr><td>賞金</td><td>$${Math.round(d.bounty * TD.BOUNTY_TIER[tier])}</td></tr>
+        <tr><td>登場</td><td>第 ${d.intro} 波${d.rank === 'elite' ? '（只出現這一波）' : ''}</td></tr>
+      </table>
+      <div class="sk" style="--c:${d.color}"><b>特色</b><br>${d.feature}</div>
+      <div class="counter"><b>克制辦法：</b>${d.counter}</div>`;
+  }
+
+  /* ---------- 圖鑑 ---------- */
+  function openCodex(tab) {
+    $('codex').classList.remove('hidden');
+    document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    const body = $('codexBody');
+    let html = '';
+    if (tab === 'towers') {
+      html += '<div class="cx-grid">';
+      TD.TOWER_ORDER.forEach((id) => {
+        const d = TD.TOWERS[id];
+        html += `<div class="cx" style="--c:${d.color}"><div class="views">
+          <canvas data-side="tower" data-type="${id}" width="256" height="190"></canvas><div class="lbl2">側視圖</div>
+          <canvas data-top="tower" data-type="${id}" width="256" height="150"></canvas><div class="lbl2">俯視圖（遊戲中）</div></div>
+          <div class="body"><b class="n" style="color:${d.color}">${d.name}</b> <span class="tag ${d.air ? 'air' : 'gnd'}">${d.air ? '對空+陸' : '僅對陸'}</span>
+          <div style="color:var(--dim);font-size:11px">${d.en}｜建造 $${d.cost}｜第 ${d.unlock} 波解鎖</div>
+          <table class="st"><tr><td>${id === 'prism' ? '每秒傷害' : '傷害'}</td><td>${d.dmg}（5級 ${Math.round(d.dmg * 1.6)}）</td></tr>
+          <tr><td>攻速</td><td>${d.rate} 次/秒（5級 ${Math.round(d.rate * 1.6 * 100) / 100}）</td></tr>
+          <tr><td>射程</td><td>${d.range} 格</td></tr><tr><td>特殊效果</td><td>${d.trait}</td></tr></table>
+          <div class="sk"><b>Lv5：${d.skill}</b><br>${d.skillDesc}</div></div></div>`;
+      });
+      html += '</div>';
+    } else {
+      for (const [rank, list] of [['minion', TD.MINIONS], ['epic', TD.EPICS], ['elite', TD.ELITES]]) {
+        html += `<div class="cx-group">${TD.RANK_NAME[rank]}（${list.length} 種）</div><div class="cx-grid">`;
+        list.forEach((id) => {
+          const d = TD.MONSTERS[id];
+          html += `<div class="cx"><div class="views">
+            <canvas data-side="monster" data-type="${id}" width="256" height="190"></canvas><div class="lbl2">側視圖</div>
+            <canvas data-top="monster" data-type="${id}" width="256" height="150"></canvas><div class="lbl2">俯視圖（遊戲中）</div></div>
+            <div class="body">${monsterCard(d, 0, false)}</div></div>`;
+        });
+        html += '</div>';
+      }
+    }
+    body.innerHTML = html;
+  }
+  $('btnCodex').onclick = () => openCodex('towers');
+  document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => openCodex(b.dataset.tab)));
+  document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => $('codex').classList.add('hidden')));
+  $('codex').addEventListener('pointerdown', (e) => { if (e.target === $('codex')) $('codex').classList.add('hidden'); });
+
+  // 會動的側視圖／俯視圖預覽
+  function drawPreviews(t) {
+    document.querySelectorAll('canvas[data-side], canvas[data-top]').forEach((c) => {
+      if (!c.offsetParent) return;
+      const x = c.getContext('2d');
+      x.clearRect(0, 0, c.width, c.height);
+      const type = c.dataset.type;
+      if (c.dataset.side === 'tower') TD.Sprites.towerSide(x, type, c.width, c.height, t);
+      else if (c.dataset.side === 'monster') TD.Sprites.monsterSide(x, type, c.width, c.height, t);
+      else {
+        x.save(); x.translate(c.width / 2, c.height / 2);
+        if (c.dataset.top === 'tower') TD.Sprites.towerTop(x, type, c.height * 0.8, -Math.PI / 4 + Math.sin(t) * 0.5, 1, t, false);
+        else { x.rotate(-Math.PI / 2 + 0.3); const d = TD.MONSTERS[type]; TD.Sprites.monsterTop(x, type, c.height * 0.3 * (d.size / 0.5 + 0.4) / 1.4, t, null); }
+        x.restore();
+      }
+    });
+  }
+
+  /* ---------- 提示訊息 ---------- */
+  function toast(text, cls, ms) {
+    const el = document.createElement('div');
+    el.className = 'toast ' + (cls || '');
+    el.innerHTML = text;
+    $('banner').appendChild(el);
+    setTimeout(() => el.classList.add('fade'), ms || 1600);
+    setTimeout(() => el.remove(), (ms || 1600) + 500);
+    return el;
+  }
+  function announceNew(type) {
+    const d = TD.MONSTERS[type];
+    const el = toast(`<canvas data-side="monster" data-type="${type}" width="240" height="180"></canvas>
+      <div><div class="t">新${TD.RANK_NAME[d.rank]}出現${d.air ? '・空中' : ''}</div><b style="font-size:18px;color:${d.color}">${d.name}</b>
+      <div>${d.feature}</div><div style="color:#8fffb8;margin-top:3px">克制：${d.counter}</div></div>`, 'new ' + d.rank, 7000);
+    return el;
+  }
+
+  /* ---------- 上方資訊 ---------- */
+  let lastHud = '';
+  function hud() {
+    const k = [game.lives, game.money, game.wave, game.phase, ui.speed, ui.paused].join('|');
+    if (k === lastHud) return;
+    lastHud = k;
+    let h = '';
+    for (let i = 0; i < TD.START_LIVES; i++) h += `<span class="heart ${i < game.lives ? '' : 'lost'}">♥</span>`;
+    $('lives').innerHTML = h;
+    $('money').textContent = '$' + Math.floor(game.money);
+    $('wave').textContent = `${game.wave} / ${TD.TOTAL_WAVES}`;
+    const btn = $('btnWave');
+    if (game.phase === 'build') { btn.disabled = false; btn.textContent = `開始第 ${game.wave + 1} 波 (空白鍵)`; }
+    else { btn.disabled = true; btn.textContent = game.phase === 'wave' ? `第 ${game.wave} 波進行中` : '遊戲結束'; }
+    $('btnSpeed').textContent = `速度 ${ui.speed}×`;
+    $('btnPause').textContent = ui.paused ? '繼續' : '暫停';
+    $('pausedTag').classList.toggle('hidden', !ui.paused);
+    // 卡片狀態
+    document.querySelectorAll('.card').forEach((el) => {
+      const id = el.dataset.type;
+      el.classList.toggle('locked', !game.isUnlocked(id));
+      el.classList.toggle('poor', game.money < TD.TOWERS[id].cost);
+    });
+    // 下一波預覽
+    const nw = game.phase === 'build' ? game.wave + 1 : game.wave + 1;
+    let pv = '';
+    if (nw <= TD.TOTAL_WAVES) {
+      const p = TD.wavePreview(nw);
+      for (const id in p) {
+        const d = TD.MONSTERS[id];
+        pv += `<span class="pv ${d.rank} ${d.air ? 'air' : ''}" title="${d.name}"><canvas data-icon="${id}" width="56" height="56" style="width:26px;height:26px"></canvas>×${p[id]}</span>`;
+      }
+    } else pv = '<span style="color:var(--dim)">最後一波</span>';
+    if ($('preview').dataset.w !== String(nw)) {
+      $('preview').dataset.w = nw;
+      $('preview').innerHTML = pv;
+      $('preview').querySelectorAll('canvas').forEach((c) => TD.Sprites.monsterIcon(c, c.dataset.icon));
+    }
+    if (ui.selected) showTowerInfo(ui.selected.type, ui.selected);
+  }
+
+  /* ---------- 按鈕與快捷鍵 ---------- */
+  function startWave() {
+    if (!ui.started) return;
+    if (game.startWave()) ui.autoT = 0;
+  }
+  $('btnWave').onclick = startWave;
+  $('btnSpeed').onclick = () => { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 3 : 1; };
+  $('btnPause').onclick = () => { ui.paused = !ui.paused; };
+  $('chkAuto').onchange = (e) => { ui.auto = e.target.checked; };
+  $('btnRestart').onclick = () => { if (game.phase === 'won' || game.phase === 'lost' || confirm('確定要從第 1 波重新開始嗎？')) restart(); };
+  $('btnStart').onclick = () => { $('intro').classList.add('hidden'); ui.started = true; toast('在右邊選一座防禦設施，拖到發光的格子上', '', 3500); };
+
+  window.addEventListener('keydown', (e) => {
+    if (!ui.started) return;
+    if (e.code === 'Space') { e.preventDefault(); startWave(); }
+    else if (e.key === 'p' || e.key === 'P') ui.paused = !ui.paused;
+    else if (e.key === 'Escape') { endDrag(); ui.selected = null; $('codex').classList.add('hidden'); }
+    else if (/^[1-7]$/.test(e.key)) { const id = TD.TOWER_ORDER[+e.key - 1]; if (game.isUnlocked(id)) startDrag(id); }
+    else if ((e.key === 'u' || e.key === 'U') && ui.selected) { game.upgrade(ui.selected); ui.infoKey = ''; }
+    else if ((e.key === 's' || e.key === 'S') && ui.selected) { game.sell(ui.selected); ui.selected = null; $('info').innerHTML = ''; }
+  });
+
+  function restart() {
+    game = new TD.Game();
+    R.reset();
+    ui.selected = null; ui.selectedMonster = null; ui.infoKey = ''; ui.paused = false;
+    endDrag();
+    $('endOverlay').className = 'hidden';
+    $('info').innerHTML = '<p class="hint">把滑鼠移到設施上可以看介紹；點地圖上的設施可以升級或拆除；點怪獸可以看弱點。</p>';
+    lastHud = ''; $('preview').dataset.w = '';
+  }
+
+  /* ---------- 事件 → 介面 ---------- */
+  const prevUnlocked = new Set(TD.TOWER_ORDER.filter((id) => TD.TOWERS[id].unlock <= 1));
+  function onEvent(ev) {
+    R.handle(ev, game);
+    switch (ev.type) {
+      case 'waveStart':
+        toast(`第 ${ev.wave} 波`, 'big', 1300);
+        ev.fresh.forEach((id, i) => setTimeout(() => announceNew(id), 400 + i * 300));
+        break;
+      case 'waveClear':
+        toast(`第 ${ev.wave} 波清除！ 獎勵 <b style="color:var(--gold)">+$${ev.bonus}</b>`, '', 2200);
+        TD.TOWER_ORDER.forEach((id) => {
+          if (!prevUnlocked.has(id) && game.isUnlocked(id)) {
+            prevUnlocked.add(id);
+            const d = TD.TOWERS[id];
+            setTimeout(() => toast(`🔓 新設施解鎖：<b style="color:${d.color}">${d.name}</b>　${d.air ? '（可對空）' : ''}`, 'big', 3000), 600);
+          }
+        });
+        break;
+      case 'leak':
+        $('lives').classList.remove('hit'); void $('lives').offsetWidth; $('lives').classList.add('hit');
+        break;
+      case 'won':
+        showEnd('won');
+        break;
+      case 'lost':
+        showEnd('lost');
+        break;
+    }
+  }
+  function showEnd(kind) {
+    const o = $('endOverlay');
+    o.className = kind;
+    o.innerHTML = kind === 'won'
+      ? `<h1>防線守住了！</h1><p>撐過全部 ${TD.TOTAL_WAVES} 波，城市安全了。剩餘生命 ${game.lives}　擊殺 ${game.stats.kills}</p><button class="primary big" id="bAgain">再玩一次</button>`
+      : `<h1>防線失守</h1><p>止步於第 ${game.wave} 波　擊殺 ${game.stats.kills}</p><button class="primary big" id="bAgain">重新挑戰</button>`;
+    $('bAgain').onclick = restart;
+  }
+
+  /* ---------- 主迴圈 ---------- */
+  let last = performance.now();
+  const STEP = 1 / 60;
+  function frame(now) {
+    let dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (!ui.paused && ui.started) {
+      const steps = Math.round((dt / STEP) * ui.speed);
+      for (let i = 0; i < Math.min(steps, 12); i++) {
+        game.update(STEP);
+        for (const ev of game.drainEvents()) onEvent(ev);
+      }
+      if (ui.auto && game.phase === 'build' && game.wave > 0) {
+        ui.autoT += dt;
+        if (ui.autoT > 3) startWave();
+      }
+    }
+    for (const ev of game.drainEvents()) onEvent(ev); // 建造、升級等操作產生的事件
+    if (ui.selected && !game.towers.includes(ui.selected)) ui.selected = null;
+    R.draw(game, ui.paused ? 0 : dt * (ui.started ? ui.speed : 1), ui);
+    hud();
+    drawPreviews(now / 1000);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  window.__game = () => game; // 方便除錯
+})();

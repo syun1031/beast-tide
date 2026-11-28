@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head><meta charset="UTF-8"><title>獸潮防線 平衡模擬</title>
+<style>body{background:#0b1220;color:#d8e6ff;font:13px/1.5 Consolas,monospace;padding:12px}pre{white-space:pre-wrap}</style></head>
+<body>
+<h3>平衡模擬器（自動玩家）</h3>
+<p>網址參數：?bot=smart|basic|noair&runs=3</p>
+<pre id="out">執行中…</pre>
+<script>
+// 避免瀏覽器快取舊的數值檔
+for (const f of ['data', 'engine']) document.write(`<script src="../js/${f}.js?v=${Date.now()}"><\/script>`);
+</script>
+<script>
+/* 自動玩家：
+ *  smart：會用所有解鎖的設施，按「每塊錢帶來多少有效火力」決定蓋新的或升級，並保留對空火力。
+ *  basic：只用初始兩種設施（重砲＋電磁）。
+ *  noair：完全不蓋能對空的設施（確認空中怪有威脅）。
+ */
+const TD = window.TD;
+const q = new URLSearchParams(location.search);
+
+// 每個格子在某射程下能覆蓋多少路線長度
+const cover = {};
+function coverage(c, r, range) {
+  const k = c + ',' + r + ',' + range;
+  if (cover[k] != null) return cover[k];
+  let n = 0;
+  TD.paths.forEach((p, pi) => {
+    for (let d = 0; d < p.length; d += 0.25) {
+      const s = TD.posAt(pi, d);
+      if (Math.hypot(s.x - c - 0.5, s.y - r - 0.5) <= range) n += pi === 0 ? 0.25 : 0.25; // 共用段兩條都算 → 匯流點價值高
+    }
+  });
+  return (cover[k] = n);
+}
+const AOE = { cannon: 1.8, tesla: 1.9, cryo: 1.8, missile: 1.0, prism: 1.6, gravity: 2.4, orbital: 1.3 };
+function value(type, lv, c, r) {
+  const d = TD.TOWERS[type];
+  const m = TD.levelMult(lv);
+  return d.dmg * d.rate * m * m * (lv >= 5 ? 1.4 : 1) * AOE[type] * Math.sqrt(coverage(c, r, d.range));
+}
+function freeTiles(g) {
+  const out = [];
+  for (let r = 0; r < TD.ROWS; r++) for (let c = 0; c < TD.COLS; c++)
+    if (TD.grid[r][c] === 'pad' && !g.occupied[c + ',' + r]) out.push([c, r]);
+  return out;
+}
+function bot(g, style) {
+  const airSoon = g.currentWaveNumber() + 2 >= 14;
+  for (let guard = 0; guard < 30; guard++) {
+    const opts = [];
+    const types = TD.TOWER_ORDER.filter((t) => g.isUnlocked(t) &&
+      (style !== 'basic' || t === 'cannon' || t === 'tesla') && (style !== 'noair' || !TD.TOWERS[t].air));
+    const airV = g.towers.filter((t) => t.def.air).reduce((s, t) => s + value(t.type, t.level, t.c, t.r), 0);
+    const allV = g.towers.reduce((s, t) => s + value(t.type, t.level, t.c, t.r), 0) || 1;
+    const needAir = style !== 'noair' && airSoon && airV / allV < 0.45;
+    const tiles = freeTiles(g);
+    for (const type of types) {
+      const d = TD.TOWERS[type];
+      let best = null, bv = 0;
+      for (const [c, r] of tiles) { const v = value(type, 1, c, r); if (v > bv) { bv = v; best = [c, r]; } }
+      if (!best) continue;
+      let sc = bv / d.cost; if (needAir && d.air) sc *= 2.5;
+      // 模擬一般玩家會混搭：同種設施越多，越不想再蓋
+      if (style === 'smart') sc *= Math.pow(0.9, g.towers.filter((t) => t.type === type).length);
+      if (type === 'cryo' && g.towers.filter((t) => t.type === 'cryo').length >= 3) sc *= 0.3;
+      opts.push({ kind: 'build', type, at: best, cost: d.cost, sc });
+    }
+    for (const t of g.towers) {
+      if (t.level >= 5 || (style === 'basic' && false)) continue;
+      const cost = g.upgradeCost(t);
+      let sc = (value(t.type, t.level + 1, t.c, t.r) - value(t.type, t.level, t.c, t.r)) / cost;
+      if (needAir && t.def.air) sc *= 2.5;
+      opts.push({ kind: 'up', t, cost, sc: sc * 1.05 });
+    }
+    opts.sort((a, b) => b.sc - a.sc);
+    const o = opts[0];
+    if (!o) return;
+    if (o.cost > g.money) return; // 存錢給最好的選項
+    if (o.kind === 'build') g.place(o.type, o.at[0], o.at[1]); else g.upgrade(o.t);
+  }
+}
+
+function run(style) {
+  const g = new TD.Game();
+  const dt = 1 / 30;
+  const log = [];
+  let tAct = 0;
+  while (g.phase !== 'won' && g.phase !== 'lost') {
+    if (g.phase === 'build') {
+      bot(g, style);
+      log.push({ w: g.wave + 1, money: Math.floor(g.money), towers: g.towers.length, lv: g.towers.reduce((s, t) => s + t.level, 0) });
+      g.startWave();
+    }
+    g.update(dt); g.events.length = 0;
+    tAct += dt;
+    if (tAct > 1.5) { tAct = 0; bot(g, style); }
+  }
+  return { g, log };
+}
+
+const style = q.get('bot') || 'smart';
+const runs = +(q.get('runs') || 1);
+let out = `HP_TIER=${TD.HP_TIER.join(',')}
+`;
+for (let i = 0; i < runs; i++) {
+  const t0 = performance.now();
+  const { g, log } = run(style);
+  const leaks = [];
+  g.stats.leaks.forEach((n, w) => { if (n) leaks.push(`W${w}:${n}`); });
+  out += `[${style} #${i + 1}] 結果=${g.phase === 'won' ? '勝利' : '失敗'}  到達第 ${g.wave} 波  剩餘生命 ${g.lives}  擊殺 ${g.stats.kills}  (${Math.round(performance.now() - t0)}ms)\n`;
+  out += `  漏怪：${leaks.join(' ') || '無'}\n`;
+  out += '  ' + log.filter((l) => l.w % 5 === 0 || l.w === 1).map((l) => `W${l.w} $${l.money} 塔${l.towers} 總等級${l.lv}`).join(' | ') + '\n';
+  const byType = {};
+  g.towers.forEach((t) => { byType[t.type] = (byType[t.type] || []); byType[t.type].push(t.level); });
+  out += '  最終設施：' + Object.entries(byType).map(([k, v]) => `${TD.TOWERS[k].name}×${v.length}(Lv${v.join(',')})`).join(' ') + '\n\n';
+}
+document.getElementById('out').textContent = out;
+window.__done = out;
+</script>
+</body>
+</html>
