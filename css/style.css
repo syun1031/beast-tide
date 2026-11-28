@@ -129,3 +129,12 @@ table.st .up { color: #6aff9a; }
 .cx .views .lbl2 { font-size: 10px; color: var(--dim); text-align: center; }
 .cx .body { flex: 1; min-width: 0; }
 .cx .body b.n { font-size: 15px; }
+
+.diff-pick { display: flex; gap: 8px; margin: 12px 0 4px; }
+.diff-pick button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; }
+.diff-pick button b { font-size: 16px; }
+.diff-pick button small { font-size: 11px; color: var(--dim); line-height: 1.4; }
+.diff-pick button.on { border-color: var(--accent); background: #173357; box-shadow: 0 0 12px rgba(79,195,255,.4); }
+.diff-pick button[data-diff=hard].on { border-color: var(--red); background: #4a1424; box-shadow: 0 0 12px rgba(255,77,106,.4); }
+#diffTag { font-size: 15px; font-weight: bold; }
+#diffTag.easy { color: #6aff9a; } #diffTag.normal { color: var(--accent); } #diffTag.hard { color: var(--red); }

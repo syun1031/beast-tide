@@ -217,6 +217,18 @@
     },
   };
 
+  // 菁英怪突破防線時扣比較多命
+  ['aegis', 'hexvolt', 'voiddragon'].forEach((id) => (TD.MONSTERS[id].leakCost = 3));
+
+  /* ---------------- 難度 ----------------
+   * hp：所有怪獸血量倍率；money：起始資金
+   */
+  TD.DIFFICULTY = {
+    easy: { id: 'easy', name: '簡單', hp: 0.75, money: 260, desc: '怪獸血量 75%，起始資金 $260' },
+    normal: { id: 'normal', name: '普通', hp: 1, money: 200, desc: '標準設定，起始資金 $200' },
+    hard: { id: 'hard', name: '困難', hp: 1.6, money: 160, desc: '怪獸血量 160%，起始資金 $160' },
+  };
+
   TD.MINIONS = ['scuttler', 'dasher', 'rockback', 'splitter', 'regen', 'burrower', 'gloomwing'];
   TD.EPICS = ['ironhorn', 'broodmother', 'golem', 'stormbird', 'leviathan'];
   TD.ELITES = ['aegis', 'hexvolt', 'voiddragon'];

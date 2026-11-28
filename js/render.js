@@ -179,8 +179,8 @@
           for (let i = 0; i < 8; i++) this.parts.push({ x: P(ev.x), y: P(ev.y), vx: rand(-60, 60), vy: rand(-60, 60), t: 0, max: 0.4, color: '#8a6236', size: 3 });
           break;
         case 'leak':
-          this.hurt = 1; this.shake = Math.max(this.shake, 12);
-          this.texts.push({ x: this.W * 0.1, y: this.H * 0.75, text: '防線被突破！ -1', t: 0, max: 1.4, color: '#ff4d6a', size: 22 });
+          this.hurt = 1; this.shake = Math.max(this.shake, ev.cost > 1 ? 22 : 12);
+          this.texts.push({ x: this.W * 0.1, y: this.H * 0.75, text: '防線被突破！ -' + (ev.cost || 1), t: 0, max: 1.4, color: '#ff4d6a', size: 22 });
           break;
         case 'build': case 'upgrade': {
           const x = P(ev.x), y = P(ev.y);

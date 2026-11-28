@@ -53,8 +53,10 @@
 
   // ── 遊戲 ──
   class Game {
-    constructor() {
-      this.money = TD.START_MONEY;
+    constructor(opts) {
+      opts = opts || {};
+      this.diff = TD.DIFFICULTY[opts.difficulty] || TD.DIFFICULTY.normal;
+      this.money = this.diff.money;
       this.lives = TD.START_LIVES;
       this.wave = 0;            // 目前（或最後一次開始的）波次
       this.phase = 'build';     // build | wave | won | lost
@@ -133,7 +135,7 @@
     spawn(type, path, d, from) {
       const def = TD.MONSTERS[type];
       const tier = TD.tierOf(this.wave);
-      const hp = def.rank === 'elite' ? def.hp : def.hp * TD.HP_TIER[tier];
+      const hp = (def.rank === 'elite' ? def.hp : def.hp * TD.HP_TIER[tier]) * this.diff.hp;
       const m = {
         id: this.nextId++, type, def, path, d: d || 0, hp, maxHp: hp, air: def.air,
         bounty: Math.max(1, Math.round(def.bounty * TD.BOUNTY_TIER[tier])),
@@ -261,9 +263,10 @@
         m.ang = p.ang;
         if (m.d >= TD.paths[m.path].length) {
           m.gone = true;
-          this.lives--;
-          this.stats.leaks[this.wave] = (this.stats.leaks[this.wave] || 0) + 1;
-          this.emit({ type: 'leak', mtype: m.type, lives: this.lives });
+          const cost = def.leakCost || 1;
+          this.lives -= cost;
+          this.stats.leaks[this.wave] = (this.stats.leaks[this.wave] || 0) + cost;
+          this.emit({ type: 'leak', mtype: m.type, lives: this.lives, cost });
           if (this.lives <= 0) {
             this.lives = 0;
             this.phase = 'lost';

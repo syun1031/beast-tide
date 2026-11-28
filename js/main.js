@@ -4,7 +4,8 @@
   const T = TD.TILE;
   const $ = (id) => document.getElementById(id);
   const cv = $('game');
-  let game = new TD.Game();
+  let difficulty = TD.DIFFICULTY[localStorage.getItem('bt-diff')] ? localStorage.getItem('bt-diff') : 'normal';
+  let game = new TD.Game({ difficulty });
   const R = new TD.Renderer(cv);
   const ui = { dragType: null, hover: null, selected: null, selectedMonster: null, speed: 1, paused: false, auto: false, started: false, autoT: 0, infoKey: '' };
 
@@ -60,7 +61,7 @@
       if (t) selectTower(t);
     } else if (tile) {
       // 在畫面上放開但不能蓋：保持選取狀態，可以改用點擊放置
-      if (dragMoved) toast(game.money < TD.TOWERS[ui.dragType].cost ? '資金不足' : '這裡不能建造');
+      if (dragMoved) { toast(game.money < TD.TOWERS[ui.dragType].cost ? '資金不足' : '這裡不能建造'); TD.Audio.play('error'); }
     }
     dragMoved = false;
   });
@@ -137,6 +138,7 @@
         <tr><td>減傷</td><td>${pct(d.armor)}</td></tr>
         <tr><td>賞金</td><td>$${Math.round(d.bounty * TD.BOUNTY_TIER[tier])}</td></tr>
         <tr><td>登場</td><td>第 ${d.intro} 波${d.rank === 'elite' ? '（只出現這一波）' : ''}</td></tr>
+        <tr><td>突破</td><td>${d.leakCost ? `<b style="color:var(--red)">扣 ${d.leakCost} 條命</b>` : '扣 1 條命'}</td></tr>
       </table>
       <div class="sk" style="--c:${d.color}"><b>特色</b><br>${d.feature}</div>
       <div class="counter"><b>克制辦法：</b>${d.counter}</div>`;
@@ -222,7 +224,7 @@
   /* ---------- 上方資訊 ---------- */
   let lastHud = '';
   function hud() {
-    const k = [game.lives, game.money, game.wave, game.phase, ui.speed, ui.paused].join('|');
+    const k = [game.lives, game.money, game.wave, game.phase, ui.speed, ui.paused, difficulty].join('|');
     if (k === lastHud) return;
     lastHud = k;
     let h = '';
@@ -230,6 +232,7 @@
     $('lives').innerHTML = h;
     $('money').textContent = '$' + Math.floor(game.money);
     $('wave').textContent = `${game.wave} / ${TD.TOTAL_WAVES}`;
+    $('diffTag').textContent = TD.DIFFICULTY[difficulty].name; $('diffTag').className = difficulty;
     const btn = $('btnWave');
     if (game.phase === 'build') { btn.disabled = false; btn.textContent = `開始第 ${game.wave + 1} 波 (空白鍵)`; }
     else { btn.disabled = true; btn.textContent = game.phase === 'wave' ? `第 ${game.wave} 波進行中` : '遊戲結束'; }
@@ -269,8 +272,24 @@
   $('btnSpeed').onclick = () => { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 3 : 1; };
   $('btnPause').onclick = () => { ui.paused = !ui.paused; };
   $('chkAuto').onchange = (e) => { ui.auto = e.target.checked; };
-  $('btnRestart').onclick = () => { if (game.phase === 'won' || game.phase === 'lost' || confirm('確定要從第 1 波重新開始嗎？')) restart(); };
-  $('btnStart').onclick = () => { $('intro').classList.add('hidden'); ui.started = true; toast('在右邊選一座防禦設施，拖到發光的格子上', '', 3500); };
+  $('btnRestart').onclick = () => { if (game.phase === 'won' || game.phase === 'lost' || confirm('確定要從第 1 波重新開始嗎？')) backToMenu(); };
+  // 難度選擇
+  function markDiff() { document.querySelectorAll('#diffPick button').forEach((b) => b.classList.toggle('on', b.dataset.diff === difficulty)); }
+  document.querySelectorAll('#diffPick button').forEach((b) => (b.onclick = () => { difficulty = b.dataset.diff; markDiff(); TD.Audio.init(); TD.Audio.play('build'); }));
+  markDiff();
+  $('btnStart').onclick = () => {
+    TD.Audio.init();
+    localStorage.setItem('bt-diff', difficulty);
+    restart();
+    $('intro').classList.add('hidden'); ui.started = true;
+    TD.Audio.play('waveClear');
+    toast('在右邊選一座防禦設施，拖到發光的格子上', '', 3500);
+  };
+  function backToMenu() { ui.started = false; $('intro').classList.remove('hidden'); markDiff(); }
+  // 音效開關
+  function markSound() { $('btnSound').textContent = TD.Audio.muted ? '🔇' : '🔊'; $('btnSound').title = TD.Audio.muted ? '音效：關（點一下打開）' : '音效：開（點一下關閉）'; }
+  $('btnSound').onclick = () => { TD.Audio.init(); TD.Audio.setMuted(!TD.Audio.muted); markSound(); };
+  markSound();
 
   window.addEventListener('keydown', (e) => {
     if (!ui.started) return;
@@ -283,7 +302,7 @@
   });
 
   function restart() {
-    game = new TD.Game();
+    game = new TD.Game({ difficulty });
     R.reset();
     ui.selected = null; ui.selectedMonster = null; ui.infoKey = ''; ui.paused = false;
     endDrag();
@@ -296,6 +315,7 @@
   const prevUnlocked = new Set(TD.TOWER_ORDER.filter((id) => TD.TOWERS[id].unlock <= 1));
   function onEvent(ev) {
     R.handle(ev, game);
+    TD.Audio.onEvent(ev);
     switch (ev.type) {
       case 'waveStart':
         toast(`第 ${ev.wave} 波`, 'big', 1300);
@@ -307,6 +327,7 @@
           if (!prevUnlocked.has(id) && game.isUnlocked(id)) {
             prevUnlocked.add(id);
             const d = TD.TOWERS[id];
+            setTimeout(() => TD.Audio.play('unlock'), 600);
             setTimeout(() => toast(`🔓 新設施解鎖：<b style="color:${d.color}">${d.name}</b>　${d.air ? '（可對空）' : ''}`, 'big', 3000), 600);
           }
         });
@@ -326,9 +347,9 @@
     const o = $('endOverlay');
     o.className = kind;
     o.innerHTML = kind === 'won'
-      ? `<h1>防線守住了！</h1><p>撐過全部 ${TD.TOTAL_WAVES} 波，城市安全了。剩餘生命 ${game.lives}　擊殺 ${game.stats.kills}</p><button class="primary big" id="bAgain">再玩一次</button>`
-      : `<h1>防線失守</h1><p>止步於第 ${game.wave} 波　擊殺 ${game.stats.kills}</p><button class="primary big" id="bAgain">重新挑戰</button>`;
-    $('bAgain').onclick = restart;
+      ? `<h1>防線守住了！</h1><p>【${TD.DIFFICULTY[difficulty].name}】撐過全部 ${TD.TOTAL_WAVES} 波，城市安全了。剩餘生命 ${game.lives}　擊殺 ${game.stats.kills}</p><button class="primary big" id="bAgain">再玩一次</button>`
+      : `<h1>防線失守</h1><p>【${TD.DIFFICULTY[difficulty].name}】止步於第 ${game.wave} 波　擊殺 ${game.stats.kills}</p><button class="primary big" id="bAgain">重新挑戰</button>`;
+    $('bAgain').onclick = backToMenu;
   }
 
   /* ---------- 主迴圈 ---------- */

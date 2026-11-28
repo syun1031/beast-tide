@@ -14,12 +14,14 @@
       <div class="stat" title="生命：被怪獸突破一次少一條"><span class="lbl">生命</span><span id="lives"></span></div>
       <div class="stat" title="資金"><span class="lbl">資金</span><span id="money" class="money"></span></div>
       <div class="stat"><span class="lbl">波次</span><span id="wave"></span></div>
+      <div class="stat"><span class="lbl">難度</span><span id="diffTag"></span></div>
       <div class="preview" title="下一波會出現的怪獸"><span class="lbl">下一波</span><div id="preview"></div></div>
       <div class="controls">
         <button id="btnWave" class="primary">開始第 1 波</button>
         <button id="btnSpeed" title="遊戲速度">速度 1×</button>
         <button id="btnPause" title="暫停 (P)">暫停</button>
         <label class="chk" title="清完一波後 3 秒自動開始下一波"><input type="checkbox" id="chkAuto" />自動</label>
+        <button id="btnSound" title="音效開關">🔊</button>
         <button id="btnCodex">圖鑑</button>
         <button id="btnRestart">重來</button>
       </div>
@@ -62,6 +64,12 @@
         <li>空中怪獸只有標示「對空」的設施打得到。</li>
         <li>你有 <b>5 條命</b>，每被突破一隻就少一條。撐過 <b>50 波</b>就勝利！</li>
       </ul>
+      <div class="diff-pick" id="diffPick">
+        <button data-diff="easy"><b>簡單</b><small>怪獸血量 75%<br>起始 $260</small></button>
+        <button data-diff="normal"><b>普通</b><small>標準設定<br>起始 $200</small></button>
+        <button data-diff="hard"><b>困難</b><small>怪獸血量 160%<br>起始 $160</small></button>
+      </div>
+      <p class="keys">菁英怪突破防線會一次扣 3 條命，千萬要擋下來！</p>
       <p class="keys">快捷鍵：空白鍵 開始下一波／P 暫停／1~7 選設施後點格子建造／U 升級／S 拆除／Esc 取消</p>
       <button id="btnStart" class="primary big">開始防衛</button>
     </div>
@@ -71,6 +79,7 @@
   <script src="js/engine.js"></script>
   <script src="js/sprites.js"></script>
   <script src="js/render.js"></script>
+  <script src="js/audio.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

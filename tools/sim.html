@@ -4,7 +4,7 @@
 <style>body{background:#0b1220;color:#d8e6ff;font:13px/1.5 Consolas,monospace;padding:12px}pre{white-space:pre-wrap}</style></head>
 <body>
 <h3>平衡模擬器（自動玩家）</h3>
-<p>網址參數：?bot=smart|basic|noair&runs=3</p>
+<p>網址參數：?bot=smart|basic|noair&diff=easy|normal|hard&runs=3</p>
 <pre id="out">執行中…</pre>
 <script>
 // 避免瀏覽器快取舊的數值檔
@@ -82,7 +82,7 @@ function bot(g, style) {
 }
 
 function run(style) {
-  const g = new TD.Game();
+  const g = new TD.Game({ difficulty: q.get('diff') || 'normal' });
   const dt = 1 / 30;
   const log = [];
   let tAct = 0;
@@ -101,7 +101,7 @@ function run(style) {
 
 const style = q.get('bot') || 'smart';
 const runs = +(q.get('runs') || 1);
-let out = `HP_TIER=${TD.HP_TIER.join(',')}
+let out = `HP_TIER=${TD.HP_TIER.join(',')}  難度=${q.get('diff') || 'normal'}
 `;
 for (let i = 0; i < runs; i++) {
   const t0 = performance.now();
