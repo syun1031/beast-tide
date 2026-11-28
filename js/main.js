@@ -22,6 +22,8 @@
     el.addEventListener('pointerdown', (e) => {
       if (!game.isUnlocked(id)) return;
       e.preventDefault();
+      // 再點一次同一張卡片 = 取消選取
+      if (ui.dragType === id) { endDrag(); return; }
       startDrag(id);
     });
     el.addEventListener('pointerenter', () => { if (!ui.selected && !ui.selectedMonster) showTowerInfo(id, null); });
@@ -43,10 +45,8 @@
     const x = ((e.clientX - r.left) / r.width) * cv.width, y = ((e.clientY - r.top) / r.height) * cv.height;
     return { c: Math.floor(x / T), r: Math.floor(y / T), x: x / T, y: y / T };
   }
-  let dragMoved = false;
   window.addEventListener('pointermove', (e) => {
     if (!ui.dragType) return;
-    dragMoved = true;
     ui.hover = tileFromEvent(e);
   });
   window.addEventListener('pointerup', (e) => {
@@ -60,10 +60,16 @@
       endDrag();
       if (t) selectTower(t);
     } else if (tile) {
-      // 在畫面上放開但不能蓋：保持選取狀態，可以改用點擊放置
-      if (dragMoved) { toast(game.money < TD.TOWERS[ui.dragType].cost ? '資金不足' : '這裡不能建造'); TD.Audio.play('error'); }
+      const inMap = tile.r >= 0 && tile.r < TD.ROWS && tile.c >= 0 && tile.c < TD.COLS;
+      if (!inMap || TD.grid[tile.r][tile.c] !== 'pad') {
+        endDrag(); // 點到道路或建築（空白處）= 取消選取
+      } else {
+        // 可建造的格子但蓋不了：提示原因，保留選取
+        toast(game.money < TD.TOWERS[ui.dragType].cost ? '資金不足' : '這格已經有設施了'); TD.Audio.play('error');
+      }
+    } else if (!e.target.closest('.card')) {
+      endDrag(); // 點地圖以外的空白處 = 取消選取（放開在卡片上則保留，可以接著點格子建造）
     }
-    dragMoved = false;
   });
   cv.addEventListener('pointerdown', (e) => {
     const tile = tileFromEvent(e);
@@ -269,7 +275,7 @@
     if (game.startWave()) ui.autoT = 0;
   }
   $('btnWave').onclick = startWave;
-  $('btnSpeed').onclick = () => { ui.speed = ui.speed === 1 ? 2 : ui.speed === 2 ? 3 : 1; };
+  $('btnSpeed').onclick = () => { ui.speed = ui.speed === 1 ? 1.5 : ui.speed === 1.5 ? 2 : 1; };
   $('btnPause').onclick = () => { ui.paused = !ui.paused; };
   $('chkAuto').onchange = (e) => { ui.auto = e.target.checked; };
   $('btnRestart').onclick = () => { if (game.phase === 'won' || game.phase === 'lost' || confirm('確定要從第 1 波重新開始嗎？')) backToMenu(); };
@@ -355,12 +361,16 @@
   /* ---------- 主迴圈 ---------- */
   let last = performance.now();
   const STEP = 1 / 60;
+  // 遊戲的基礎速度：畫面上的「1×」實際是 1.75 倍，1.5× / 2× 再往上乘
+  const BASE_SPEED = 1.75;
+  let acc = 0; // 累積還沒跑完的模擬時間，避免高更新率螢幕把步數四捨五入成 0
   function frame(now) {
     let dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (!ui.paused && ui.started) {
-      const steps = Math.round((dt / STEP) * ui.speed);
-      for (let i = 0; i < Math.min(steps, 12); i++) {
+      acc = Math.min(acc + dt * BASE_SPEED * ui.speed, STEP * 20);
+      while (acc >= STEP) {
+        acc -= STEP;
         game.update(STEP);
         for (const ev of game.drainEvents()) onEvent(ev);
       }
@@ -371,7 +381,7 @@
     }
     for (const ev of game.drainEvents()) onEvent(ev); // 建造、升級等操作產生的事件
     if (ui.selected && !game.towers.includes(ui.selected)) ui.selected = null;
-    R.draw(game, ui.paused ? 0 : dt * (ui.started ? ui.speed : 1), ui);
+    R.draw(game, ui.paused ? 0 : dt * (ui.started ? BASE_SPEED * ui.speed : 1), ui);
     hud();
     drawPreviews(now / 1000);
     requestAnimationFrame(frame);
