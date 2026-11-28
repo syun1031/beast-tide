@@ -26,7 +26,8 @@
       if (ui.dragType === id) { endDrag(); return; }
       startDrag(id);
     });
-    el.addEventListener('pointerenter', () => { if (!ui.selected && !ui.selectedMonster) showTowerInfo(id, null); });
+    // 已經選了某張設施卡（或地圖上的設施、怪獸）時，資訊欄固定顯示它，滑過其他卡片不會被換掉
+    el.addEventListener('pointerenter', () => { if (!ui.dragType && !ui.selected && !ui.selectedMonster) showTowerInfo(id, null); });
     build.appendChild(el);
   });
 
@@ -152,6 +153,7 @@
 
   /* ---------- 圖鑑 ---------- */
   function openCodex(tab) {
+    if ($('codex').classList.contains('hidden')) autoPause('codex');
     $('codex').classList.remove('hidden');
     document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
     const body = $('codexBody');
@@ -188,8 +190,23 @@
   }
   $('btnCodex').onclick = () => openCodex('towers');
   document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => openCodex(b.dataset.tab)));
-  document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => $('codex').classList.add('hidden')));
-  $('codex').addEventListener('pointerdown', (e) => { if (e.target === $('codex')) $('codex').classList.add('hidden'); });
+  function closeCodex() {
+    if ($('codex').classList.contains('hidden')) return;
+    $('codex').classList.add('hidden');
+    // 只有「因為打開圖鑑才暫停」的情況，關掉圖鑑才自動繼續
+    if (ui.pausedBy === 'codex') { ui.paused = false; ui.pausedBy = null; }
+  }
+  document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = closeCodex));
+  $('codex').addEventListener('pointerdown', (e) => { if (e.target === $('codex')) closeCodex(); });
+
+  /* ---------- 自動暫停 ---------- */
+  function autoPause(reason) {
+    if (!ui.started || ui.paused || game.phase === 'won' || game.phase === 'lost') return;
+    ui.paused = true; ui.pausedBy = reason;
+  }
+  // 切換到別的分頁或視窗：暫停，回來後按「繼續」或 P 再開始
+  document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause('hidden'); });
+  window.addEventListener('blur', () => autoPause('hidden'));
 
   // 會動的側視圖／俯視圖預覽
   function drawPreviews(t) {
@@ -276,7 +293,7 @@
   }
   $('btnWave').onclick = startWave;
   $('btnSpeed').onclick = () => { ui.speed = ui.speed === 1 ? 1.5 : ui.speed === 1.5 ? 2 : 1; };
-  $('btnPause').onclick = () => { ui.paused = !ui.paused; };
+  $('btnPause').onclick = () => { ui.paused = !ui.paused; ui.pausedBy = null; };
   $('chkAuto').onchange = (e) => { ui.auto = e.target.checked; };
   $('btnRestart').onclick = () => { if (game.phase === 'won' || game.phase === 'lost' || confirm('確定要從第 1 波重新開始嗎？')) backToMenu(); };
   // 難度選擇
@@ -300,8 +317,8 @@
   window.addEventListener('keydown', (e) => {
     if (!ui.started) return;
     if (e.code === 'Space') { e.preventDefault(); startWave(); }
-    else if (e.key === 'p' || e.key === 'P') ui.paused = !ui.paused;
-    else if (e.key === 'Escape') { endDrag(); ui.selected = null; $('codex').classList.add('hidden'); }
+    else if (e.key === 'p' || e.key === 'P') { ui.paused = !ui.paused; ui.pausedBy = null; }
+    else if (e.key === 'Escape') { endDrag(); ui.selected = null; closeCodex(); }
     else if (/^[1-7]$/.test(e.key)) { const id = TD.TOWER_ORDER[+e.key - 1]; if (game.isUnlocked(id)) startDrag(id); }
     else if ((e.key === 'u' || e.key === 'U') && ui.selected) { game.upgrade(ui.selected); ui.infoKey = ''; }
     else if ((e.key === 's' || e.key === 'S') && ui.selected) { game.sell(ui.selected); ui.selected = null; $('info').innerHTML = ''; }
@@ -310,7 +327,7 @@
   function restart() {
     game = new TD.Game({ difficulty });
     R.reset();
-    ui.selected = null; ui.selectedMonster = null; ui.infoKey = ''; ui.paused = false;
+    ui.selected = null; ui.selectedMonster = null; ui.infoKey = ''; ui.paused = false; ui.pausedBy = null;
     endDrag();
     $('endOverlay').className = 'hidden';
     $('info').innerHTML = '<p class="hint">把滑鼠移到設施上可以看介紹；點地圖上的設施可以升級或拆除；點怪獸可以看弱點。</p>';
