@@ -401,14 +401,14 @@
           }
           case 'cryo': {
             if (lv5 && t.skillCd <= 0) {
-              const any = this.monsters.some((o) => this.targetable(o) && !o.air && this.inRange(t, o, def.range));
+              const any = this.monsters.some((o) => this.targetable(o) && !o.air && this.inRange(t, o, def.skillRange));
               if (any) {
                 t.skillCd = 6;
                 for (const o of this.monsters) {
-                  if (!this.targetable(o) || o.air || !this.inRange(t, o, def.range)) continue;
+                  if (!this.targetable(o) || o.air || !this.inRange(t, o, def.skillRange)) continue;
                   this.stun(o, 1.5); this.damage(o, st.dmg * 3, t);
                 }
-                this.emit({ type: 'frostNova', x: t.x, y: t.y, r: def.range });
+                this.emit({ type: 'frostNova', x: t.x, y: t.y, r: def.skillRange });
               }
             }
             if (t.cd > 0) break;

@@ -58,9 +58,9 @@
       id: 'cryo', name: '低溫凍結塔', en: 'Cryo Tower', cost: 70, unlock: 4, air: false,
       dmg: 6, rate: 1.6, range: 3.7, color: '#9ef0ff',
       trait: '冷凍彈讓目標與周圍 0.6 格的怪獸減速 40%，持續 1.8 秒。',
-      skill: '絕對零度', skillDesc: '每 6 秒釋放冰霜新星，凍結範圍內所有地面怪 1.5 秒（史詩怪 0.8 秒、菁英怪 0.4 秒）。',
+      skill: '絕對零度', skillDesc: '每 6 秒釋放冰霜新星，凍結周圍 2.5 格內所有地面怪 1.5 秒（史詩怪 0.8 秒、菁英怪 0.4 秒）。',
       tip: '本身傷害很低，用來拖慢怪獸，讓其他設施多打幾下。',
-      slow: 0.4, slowTime: 1.8, splash: 0.6,
+      slow: 0.4, slowTime: 1.8, splash: 0.6, skillRange: 2.5, // 技能範圍固定，不跟射程走
     },
     missile: {
       id: 'missile', name: '天穹飛彈塔', en: 'Sky Missile', cost: 100, unlock: 7, air: true,
@@ -226,8 +226,8 @@
    */
   TD.DIFFICULTY = {
     easy: { id: 'easy', name: '簡單', hp: 0.75, money: 260, desc: '怪獸血量 75%，起始資金 $260' },
-    normal: { id: 'normal', name: '普通', hp: 1, money: 200, desc: '標準設定，起始資金 $200' },
-    hard: { id: 'hard', name: '困難', hp: 1.6, money: 160, desc: '怪獸血量 160%，起始資金 $160' },
+    normal: { id: 'normal', name: '普通', hp: 1.1, money: 200, desc: '怪獸血量 110%，起始資金 $200' },
+    hard: { id: 'hard', name: '困難', hp: 1.76, money: 160, desc: '怪獸血量 176%（普通的 160%），起始資金 $160' },
   };
 
   TD.MINIONS = ['scuttler', 'dasher', 'rockback', 'splitter', 'regen', 'burrower', 'gloomwing'];
