@@ -135,12 +135,16 @@
     const tier = TD.tierOf(Math.max(1, game.wave));
     $('info').innerHTML = monsterCard(d, tier, true);
   }
+  // 和引擎 spawn() 用同一套算法：基礎血量 ×（菁英怪以外）每 10 波強化倍率 × 難度倍率
+  function monsterHp(d, tier) {
+    return Math.round((d.rank === 'elite' ? d.hp : d.hp * TD.HP_TIER[tier]) * game.diff.hp);
+  }
   function monsterCard(d, tier, withCanvas) {
     return `<div class="ic-head"><b style="color:${d.color}">${d.name}</b><span class="en">${d.en}</span>
         <span class="rank ${d.rank}">${TD.RANK_NAME[d.rank]}</span>${d.air ? '<span class="tag air">空中</span>' : '<span class="tag gnd">地面</span>'}</div>
       ${withCanvas ? `<canvas class="side-cv" data-side="monster" data-type="${d.id}" width="560" height="300"></canvas>` : ''}
       <table class="st">
-        <tr><td>血量</td><td>${d.rank === 'elite' ? d.hp : Math.round(d.hp * TD.HP_TIER[tier])}${tier && d.rank !== 'elite' ? `（第 ${tier + 1} 階強化）` : ''}</td></tr>
+        <tr><td>血量</td><td>${monsterHp(d, tier)}<span style="color:var(--dim);font-size:11px">（${game.diff.name} ${Math.round(game.diff.hp * 100)}%${tier && d.rank !== 'elite' ? `・第 ${tier + 1} 階強化` : ''}）</span></td></tr>
         <tr><td>移速</td><td>${d.speed} 格/秒</td></tr>
         <tr><td>減傷</td><td>${pct(d.armor)}</td></tr>
         <tr><td>賞金</td><td>$${Math.round(d.bounty * TD.BOUNTY_TIER[tier])}</td></tr>
