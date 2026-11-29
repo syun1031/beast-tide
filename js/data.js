@@ -48,7 +48,7 @@
     },
     tesla: {
       id: 'tesla', name: '電磁塔', en: 'Tesla Coil', cost: 80, unlock: 1, air: true,
-      dmg: 11, rate: 1.4, range: 2.4, color: '#4fc3ff',
+      dmg: 11, rate: 1.4, range: 2.6, color: '#4fc3ff',
       trait: '電弧會連鎖跳到附近 2 個目標，每跳一次傷害剩 75%。',
       skill: '雷暴超載', skillDesc: '連鎖數增加到 5 個，跳躍不再衰減，每次命中有 25% 機率麻痺目標 0.5 秒。',
       tip: '前期唯一能對空的設施，打成群的小怪特別有效。',
@@ -56,7 +56,7 @@
     },
     cryo: {
       id: 'cryo', name: '低溫凍結塔', en: 'Cryo Tower', cost: 70, unlock: 4, air: false,
-      dmg: 6, rate: 1.6, range: 2.2, color: '#9ef0ff',
+      dmg: 6, rate: 1.6, range: 3.7, color: '#9ef0ff',
       trait: '冷凍彈讓目標與周圍 0.6 格的怪獸減速 40%，持續 1.8 秒。',
       skill: '絕對零度', skillDesc: '每 6 秒釋放冰霜新星，凍結範圍內所有地面怪 1.5 秒（史詩怪 0.8 秒、菁英怪 0.4 秒）。',
       tip: '本身傷害很低，用來拖慢怪獸，讓其他設施多打幾下。',
@@ -64,7 +64,7 @@
     },
     missile: {
       id: 'missile', name: '天穹飛彈塔', en: 'Sky Missile', cost: 100, unlock: 7, air: true,
-      dmg: 34, rate: 0.9, range: 3.6, color: '#7dff6a',
+      dmg: 34, rate: 0.9, range: 4.1, color: '#7dff6a',
       trait: '追蹤飛彈必定命中，對空中目標傷害 ×1.6。',
       skill: '蜂群齊射', skillDesc: '每次同時發射 4 枚飛彈，分別追蹤不同目標。',
       tip: '主力防空設施，射程長，建議放在空中路線的中段。',
@@ -72,7 +72,7 @@
     },
     prism: {
       id: 'prism', name: '稜鏡雷射塔', en: 'Prism Laser', cost: 140, unlock: 10, air: true,
-      dmg: 30, rate: 1, range: 2.8, color: '#ff4fd8',
+      dmg: 30, rate: 1, range: 3.3, color: '#ff4fd8',
       trait: '持續照射同一目標，傷害在 3 秒內逐步升到 2 倍（數值為每秒傷害）。',
       skill: '稜鏡折射', skillDesc: '光束折射到額外 2 個目標，而且最高升到 3 倍傷害。',
       tip: '專門融化血厚的史詩怪與菁英怪；換目標時加成會重來。',
@@ -80,7 +80,7 @@
     },
     gravity: {
       id: 'gravity', name: '重力井', en: 'Gravity Well', cost: 130, unlock: 13, air: false,
-      dmg: 22, rate: 0.6, range: 2.0, color: '#9b5cff',
+      dmg: 22, rate: 0.6, range: 2.5, color: '#9b5cff',
       trait: '重力脈衝傷害範圍內所有地面怪，並減速 25%（1 秒）。',
       skill: '奇點坍縮', skillDesc: '每 8 秒製造黑洞，把範圍內地面怪往回拉 1.5 格並暈眩 0.5 秒（菁英怪只拉 0.5 格）。',
       tip: '範圍傷害加拉回，放在長直路或匯流點效果最好。',
@@ -88,7 +88,7 @@
     },
     orbital: {
       id: 'orbital', name: '軌道衛星炮', en: 'Orbital Lance', cost: 200, unlock: 16, air: true,
-      dmg: 190, rate: 0.25, range: 4.5, color: '#ffd84f',
+      dmg: 190, rate: 0.25, range: 5.1, color: '#ffd84f',
       trait: '超遠射程，優先轟擊血量最高的目標，命中點 0.7 格範圍傷害。',
       skill: '天罰光柱', skillDesc: '命中處燃燒 3 秒（每秒 25% 傷害），被擊中的怪 4 秒內受到傷害 +25%。',
       tip: '攻速很慢但一發很痛，用來處理菁英怪與天空鯨。',
