@@ -78,7 +78,9 @@ table.st .up { color: #6aff9a; }
 .sk.off { opacity: .6; }
 .sk b { color: var(--c, var(--accent)); }
 .btns { display: flex; gap: 6px; margin-top: 8px; }
-.btns button { flex: 1; }
+.btns { flex-wrap: wrap; }
+.btns button { flex: 1; white-space: nowrap; }
+.btns #bSell { flex-basis: 100%; }
 .counter { margin-top: 6px; padding: 6px; border-radius: 6px; background: rgba(90,255,160,.06); border-left: 3px solid #5aff9a; }
 .rank { font-size: 11px; padding: 0 6px; border-radius: 4px; }
 .rank.minion { background: #24324a; }

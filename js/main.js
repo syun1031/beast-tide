@@ -94,6 +94,24 @@
 
   /* ---------- 資訊卡（側視圖＋屬性） ---------- */
   function pct(v) { return Math.round(v * 100) + '%'; }
+  // 「升至最大」：錢夠的話一路升到目前的等級上限；錢不夠就升到買得起的最高等級
+  function maxPlan(t) {
+    const cap = game.maxLevel();
+    let lv = t.level, cost = 0, full = 0;
+    for (let l = t.level; l < cap; l++) {
+      const c = Math.round(t.def.cost * TD.UPGRADE_COST[l]);
+      full += c;
+      if (lv === l && cost + c <= game.money) { cost += c; lv = l + 1; }
+    }
+    return { lv, cost, cap, full };
+  }
+  function upgradeMax(t) {
+    const target = maxPlan(t).lv;
+    let n = 0;
+    while (t.level < target && game.upgrade(t)) n++;
+    ui.infoKey = '';
+    return n;
+  }
   function showTowerInfo(type, t) {
     const d = TD.TOWERS[type];
     const lv = t ? t.level : 1;
@@ -103,7 +121,8 @@
     const up = (a, b, f) => (b ? ` <span class="up">→ ${f(b)}</span>` : '');
     const f1 = (v) => (Math.round(v * 10) / 10).toString();
     const dmgLabel = type === 'prism' ? '每秒傷害' : '傷害';
-    const key = 'T' + type + cap + (t ? t.id + ':' + t.level + ':' + (game.money >= game.upgradeCost(t)) : '');
+    const plan = t ? maxPlan(t) : null;
+    const key = 'T' + type + cap + (t ? t.id + ':' + t.level + ':' + (game.money >= game.upgradeCost(t)) + ':' + plan.lv : '');
     if (ui.infoKey === key) return;
     ui.infoKey = key;
     $('info').style.setProperty('--c', d.color);
@@ -122,10 +141,12 @@
       <div class="counter">${d.tip}</div>
       ${t ? `<div class="btns">
         <button id="bUp" ${lv >= cap || game.money < game.upgradeCost(t) ? 'disabled' : ''}>${lv >= 10 ? '已滿級' : lv >= cap ? `第 ${TD.LEVEL_CAP_WAVE} 波開放 6 級` : `升級 $${game.upgradeCost(t)} (U)`}</button>
+        ${lv < cap ? `<button id="bMax" ${plan.lv <= lv ? 'disabled' : ''} title="升到 Lv${cap} 總共要 $${plan.full}">${plan.lv <= lv ? `升到 Lv${cap} 需 $${plan.full}` : `升到 Lv${plan.lv} $${plan.cost} (M)`}</button>` : ''}
         <button id="bSell">拆除 +$${game.sellValue(t)} (S)</button></div>
         <div style="font-size:11px;color:var(--dim);margin-top:4px">擊殺數：${t.kills}</div>` : `<div style="font-size:12px;color:var(--dim);margin-top:6px">建造費 $${d.cost}　升級加成：2級 +10%、3級 +15%、4級 +20%、5級 +15% 並解鎖技能；第 ${TD.LEVEL_CAP_WAVE} 波起 6~9 級各 +25%，10 級解鎖終極技能</div>`}`;
     if (t) {
       $('bUp').onclick = () => { if (game.upgrade(t)) { ui.infoKey = ''; showTowerInfo(type, t); } };
+      if ($('bMax')) $('bMax').onclick = () => { if (upgradeMax(t)) showTowerInfo(type, t); };
       $('bSell').onclick = () => { game.sell(t); ui.selected = null; ui.infoKey = ''; $('info').innerHTML = ''; };
     }
   }
@@ -361,6 +382,7 @@
     else if (e.key === 'Escape') { endDrag(); ui.selected = null; closeCodex(); }
     else if (/^[1-9]$/.test(e.key) && TD.TOWER_ORDER[+e.key - 1]) { const id = TD.TOWER_ORDER[+e.key - 1]; if (game.isUnlocked(id)) startDrag(id); }
     else if ((e.key === 'u' || e.key === 'U') && ui.selected) { game.upgrade(ui.selected); ui.infoKey = ''; }
+    else if ((e.key === 'm' || e.key === 'M') && ui.selected) upgradeMax(ui.selected);
     else if ((e.key === 's' || e.key === 'S') && ui.selected) { game.sell(ui.selected); ui.selected = null; $('info').innerHTML = ''; }
   });
 
