@@ -94,8 +94,20 @@
     won: () => { [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => tone(f, 0.3, 'triangle', 0.16, null, i * 0.15)); },
     lost: () => { [440, 392, 349, 262].forEach((f, i) => tone(f, 0.5, 'sawtooth', 0.14, f * 0.9, i * 0.28)); noise(1.5, 0.4, 200, 0.5, 60); },
     error: () => { tone(160, 0.15, 'square', 0.1); },
+    // 第 51 波之後的新音效
+    rip: () => { tone(900, 0.1, 'sawtooth', 0.05, 2400); },
+    rift: () => { tone(200, 0.6, 'sawtooth', 0.12, 1600); noise(0.5, 0.2, 3000, 2, 500); },
+    lance: () => { noise(0.25, 0.25, 1800, 1.2, 400); tone(500, 0.2, 'sawtooth', 0.1, 120); },
+    supernova: () => { noise(1.0, 0.6, 1500, 0.6, 80); tone(90, 0.9, 'sawtooth', 0.3, 30); },
+    thunder: () => { noise(0.5, 0.5, 5000, 0.8, 300); tone(70, 0.4, 'square', 0.15, 40); },
+    nuke: () => { noise(0.9, 0.7, 700, 0.7, 60); tone(55, 0.9, 'sawtooth', 0.35, 25); },
+    blink: () => { tone(1500, 0.06, 'sine', 0.05, 3000); },
+    rebirth: () => { [392, 523, 659, 784].forEach((f, i) => tone(f, 0.3, 'sawtooth', 0.08, null, i * 0.08)); noise(0.8, 0.3, 2000, 1, 600); },
+    devour: () => { tone(300, 0.6, 'sawtooth', 0.2, 50); noise(0.6, 0.3, 400, 0.7, 100); },
+    gravCrush: () => { tone(120, 0.8, 'sine', 0.3, 40); noise(0.6, 0.3, 300, 0.6, 60); },
+    miss: () => { tone(2200, 0.04, 'sine', 0.03, 2800); },
   };
-  const GAP = { cannon: 0.06, zap: 0.05, missile: 0.08, boom: 0.06, frost: 0.08, pulse: 0.15, kill: 0.04, orbitalMark: 0.1 };
+  const GAP = { rip: 0.07, lance: 0.08, blink: 0.08, miss: 0.1, thunder: 0.2, cannon: 0.06, zap: 0.05, missile: 0.08, boom: 0.06, frost: 0.08, pulse: 0.15, kill: 0.04, orbitalMark: 0.1 };
   A.play = function (name) {
     if (!SFX[name] || !gate(name, GAP[name] || 0.02)) return;
     try { SFX[name](); } catch (e) { /* 音效失敗不影響遊戲 */ }
@@ -106,7 +118,7 @@
     switch (ev.type) {
       case 'fire': A.play(ev.kind === 'cannon' ? (ev.heavy ? 'heavy' : 'cannon') : 'missile'); break;
       case 'chain': A.play('zap'); break;
-      case 'explode': if (ev.kind === 'missile') A.play('boom'); else if (ev.kind === 'frost') A.play('frost'); break;
+      case 'explode': if (ev.kind === 'nuke') A.play('nuke'); else if (ev.kind === 'missile' || ev.kind === 'bomblet') A.play('boom'); else if (ev.kind === 'frost') A.play('frost'); break;
       case 'pulse': A.play('pulse'); break;
       case 'orbitalMark': A.play('orbitalMark'); break;
       case 'orbital': A.play('orbital'); break;
@@ -115,7 +127,9 @@
       case 'build': A.play('build'); break;
       case 'upgrade': A.play(ev.level >= 5 ? 'max' : 'upgrade'); break;
       case 'sell': A.play('sell'); break;
-      case 'waveStart': A.play('waveStart'); if (ev.fresh.some((id) => TD.MONSTERS[id].rank === 'elite')) A.play('eliteAlert'); break;
+      case 'waveStart': A.play('waveStart'); if (ev.elites && ev.elites.length) A.play('eliteAlert'); break;
+      case 'rip': case 'rift': case 'lance': case 'supernova': case 'thunder': case 'blink': case 'rebirth': case 'devour': case 'gravCrush': case 'miss':
+        A.play(ev.type); break;
       case 'waveClear': A.play('waveClear'); break;
       case 'frostNova': case 'singularity': case 'shieldPulse': case 'emp': case 'phase': case 'roar': case 'won': case 'lost':
         A.play(ev.type); break;

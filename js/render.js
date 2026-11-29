@@ -95,6 +95,15 @@
           if (ev.kind === 'frost') {
             this.ring(P(ev.x), P(ev.y), 2, r, 0.3, '#bff4ff', 2);
             for (let i = 0; i < 6; i++) this.parts.push({ x: P(ev.x), y: P(ev.y), vx: rand(-60, 60), vy: rand(-60, 60), t: 0, max: 0.4, color: '#e8fdff', size: 2 });
+          } else if (ev.kind === 'nuke') {
+            this.flash(P(ev.x), P(ev.y), r * 1.4, 'rgba(255,255,200,0.95)', 0.45);
+            this.ring(P(ev.x), P(ev.y), 6, r * 1.3, 0.6, '#7dff6a', 5);
+            this.ring(P(ev.x), P(ev.y), 6, r, 0.5, '#ffffff', 3);
+            for (let i = 0; i < 30; i++) this.parts.push({ x: P(ev.x), y: P(ev.y), vx: rand(-200, 200), vy: rand(-200, 200), t: 0, max: rand(0.4, 0.8), color: i % 2 ? '#ffb040' : '#7dff6a', size: 3 });
+            this.shake = Math.max(this.shake, 8);
+          } else if (ev.kind === 'bomblet') {
+            this.flash(P(ev.x), P(ev.y), r, '#ffb060', 0.12);
+            this.ring(P(ev.x), P(ev.y), 3, r * 0.8, 0.2, '#ffcf80', 2);
           } else if (ev.kind === 'missile') {
             this.flash(P(ev.x), P(ev.y), 16, '#ffdf80', 0.15);
             for (let i = 0; i < 6; i++) this.parts.push({ x: P(ev.x), y: P(ev.y), vx: rand(-80, 80), vy: rand(-80, 80), t: 0, max: 0.3, color: '#ff9a40', size: 2.5 });
@@ -178,6 +187,72 @@
         case 'burrow':
           for (let i = 0; i < 8; i++) this.parts.push({ x: P(ev.x), y: P(ev.y), vx: rand(-60, 60), vy: rand(-60, 60), t: 0, max: 0.4, color: '#8a6236', size: 3 });
           break;
+        // ── 第 51 波之後的新特效 ──
+        case 'miss':
+          this.texts.push({ x: P(ev.x), y: P(ev.y) - 12, text: '閃避', t: 0, max: 0.5, color: '#ffc8ef', size: 11 });
+          break;
+        case 'blink':
+          this.ring(P(ev.x), P(ev.y), 4, 22, 0.3, '#f4ff6a', 2);
+          for (let i = 0; i < 6; i++) this.parts.push({ x: P(ev.x), y: P(ev.y), vx: rand(-70, 70), vy: rand(-70, 70), t: 0, max: 0.3, color: '#ffffff', size: 2 });
+          break;
+        case 'rebirth': {
+          const x = P(ev.x), y = P(ev.y);
+          this.flash(x, y, 70, 'rgba(255,190,80,0.9)', 0.6);
+          this.ring(x, y, 5, 80, 0.7, '#ffd040', 4);
+          for (let i = 0; i < 26; i++) this.parts.push({ x, y, vx: rand(-60, 60), vy: rand(-180, -40), t: 0, max: rand(0.5, 1.0), color: i % 2 ? '#ffae3d' : '#ff5a1f', size: 3 });
+          this.texts.push({ x, y: y - 24, text: '浴火重生！', t: 0, max: 1.2, color: '#ffd040', size: 16 });
+          break;
+        }
+        case 'devour': {
+          const x = P(ev.x), y = P(ev.y);
+          for (const p of ev.pts) {
+            for (let i = 0; i < 6; i++) this.parts.push({ x: P(p.x) + rand(-6, 6), y: P(p.y) + rand(-6, 6), tx: x, ty: y, t: 0, max: 0.6, color: i % 2 ? '#ff3d6e' : '#ffd0dc', size: 3, suck: true });
+          }
+          this.columns.push({ kind: 'hole', x, y, r: 70, t: 0, max: 0.8, color: '#ff3d6e' });
+          this.texts.push({ x, y: y - 34, text: '吞噬 ×' + ev.pts.length, t: 0, max: 1, color: '#ff8aa8', size: 15 });
+          break;
+        }
+        case 'gravCrush': {
+          const x = P(ev.x), y = P(ev.y), r = P(ev.r);
+          this.ring(x, y, r, 8, 0.6, '#ff3d6e', 5);
+          this.ring(x, y, r * 1.1, r * 0.3, 0.7, '#ffd0dc', 2);
+          for (const id of ev.towers) {
+            const tw = game.towers.find((t) => t.id === id);
+            if (tw) this.bolts.push({ pts: [{ x, y }, { x: P(tw.x), y: P(tw.y) }], t: 0, max: 0.35, color: '#ff3d6e' });
+          }
+          this.shake = Math.max(this.shake, 7);
+          break;
+        }
+        case 'thunder':
+          for (const p of ev.pts) {
+            const x = P(p.x), y = P(p.y);
+            this.bolts.push({ pts: [{ x: x + rand(-20, 20), y: 0 }, { x: x + rand(-15, 15), y: y * 0.5 }, { x, y }], t: 0, max: 0.3, color: '#bfe8ff', lv5: true });
+            this.flash(x, y, 26, 'rgba(220,245,255,0.9)', 0.2);
+          }
+          this.shake = Math.max(this.shake, 4);
+          break;
+        case 'rip':
+          this.bolts.push({ pts: [{ x: P(ev.x), y: P(ev.y) }, { x: P(ev.tx), y: P(ev.ty) }], t: 0, max: 0.12, color: '#2fffc0' });
+          this.ring(P(ev.tx), P(ev.ty), 3, 14, 0.25, ev.lv5 ? '#ffffff' : '#2fffc0', 2);
+          break;
+        case 'rift': {
+          const x = P(ev.x), y = P(ev.y);
+          this.ring(x, y, 6, P(ev.r), 0.5, '#2fffc0', 4);
+          for (const p of ev.pts) this.columns.push({ kind: 'rift', x: P(p.x), y: P(p.y), t: 0, max: 0.5 });
+          break;
+        }
+        case 'lance':
+          this.columns.push({ kind: 'lance', x: P(ev.x), y: P(ev.y), ex: P(ev.ex), ey: P(ev.ey), t: 0, max: ev.lv5 ? 0.3 : 0.22, lv5: ev.lv5 });
+          break;
+        case 'supernova': {
+          const x = P(ev.x), y = P(ev.y), r = P(ev.r);
+          this.flash(x, y, r * 1.2, 'rgba(255,140,120,0.9)', 0.5);
+          this.ring(x, y, 8, r, 0.6, '#ffffff', 6);
+          this.ring(x, y, 8, r * 1.2, 0.8, '#ff5050', 3);
+          for (let i = 0; i < 40; i++) { const a = rand(0, TAU), v = rand(100, 260); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, max: rand(0.4, 0.8), color: i % 3 ? '#ff5050' : '#ffe0c0', size: 3 }); }
+          this.shake = Math.max(this.shake, 9);
+          break;
+        }
         case 'leak':
           this.hurt = 1; this.shake = Math.max(this.shake, ev.cost > 1 ? 22 : 12);
           this.texts.push({ x: this.W * 0.1, y: this.H * 0.75, text: '防線被突破！ -' + (ev.cost || 1), t: 0, max: 1.4, color: '#ff4d6a', size: 22 });
@@ -186,8 +261,14 @@
           const x = P(ev.x), y = P(ev.y);
           this.ring(x, y, 4, T * 0.7, 0.4, ev.color, 3);
           if (ev.type === 'upgrade') {
-            this.texts.push({ x, y: y - 16, text: ev.level >= 5 ? 'MAX！技能解鎖' : 'Lv' + ev.level, t: 0, max: 1, color: ev.level >= 5 ? '#ffffff' : ev.color, size: ev.level >= 5 ? 16 : 13 });
-            if (ev.level >= 5) {
+            const big = ev.level === 5 || ev.level === 10;
+            this.texts.push({ x, y: y - 16, text: ev.level === 10 ? '終極技能解鎖！' : ev.level === 5 ? 'Lv5！技能解鎖' : 'Lv' + ev.level, t: 0, max: big ? 1.4 : 1, color: big ? '#ffffff' : ev.level > 5 ? '#ffd84f' : ev.color, size: big ? 16 : 13 });
+            if (ev.level === 10) {
+              this.ring(x, y, 6, T * 2.2, 0.8, '#ffd84f', 4);
+              this.flash(x, y, T * 1.6, 'rgba(255,240,180,0.8)', 0.5);
+              this.shake = Math.max(this.shake, 5);
+            }
+            if (big) {
               this.columns.push({ kind: 'beam', x, y, t: 0, max: 0.6, color: ev.color });
               for (let i = 0; i < 20; i++) this.parts.push({ x, y, vx: rand(-40, 40), vy: rand(-200, -60), t: 0, max: 0.8, color: ev.color, size: 3 });
             }
@@ -253,7 +334,7 @@
       // 選取設施的射程
       if (ui.selected) {
         const t = ui.selected;
-        c.beginPath(); c.arc(t.x * T, t.y * T, t.def.range * T, 0, TAU);
+        c.beginPath(); c.arc(t.x * T, t.y * T, game.range(t) * T, 0, TAU);
         c.fillStyle = t.def.color + '14'; c.fill();
         c.setLineDash([6, 6]); c.strokeStyle = t.def.color + 'cc'; c.lineWidth = 1.5; c.stroke(); c.setLineDash([]);
       }
@@ -342,6 +423,16 @@
         }
         c.fillStyle = '#e8c8ff'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText('EMP', 0, -T * 0.48);
       }
+      // 被時滯織主拖慢：藍色時鐘指針；被重力壓制：紅色往內縮的框
+      if (t.timeSlowed && !dis) {
+        c.save(); c.rotate(this.t * 0.8); c.globalAlpha = 0.7;
+        circ(c, 0, 0, T * 0.44, null, '#56e0ff', 1.5); line(c, 0, 0, T * 0.3, 0, '#56e0ff', 2);
+        c.restore(); c.globalAlpha = 1;
+      }
+      if (t.rangeDebuffT > 0) {
+        const k = 0.85 + 0.1 * Math.sin(this.t * 8);
+        rrect(c, -T * 0.46 * k, -T * 0.46 * k, T * 0.92 * k, T * 0.92 * k, 6, null, '#ff3d6e', 2);
+      }
       if (ui.selected === t) rrect(c, -T * 0.48, -T * 0.48, T * 0.96, T * 0.96, 6, null, '#ffffff', 2);
       c.restore();
     }
@@ -350,6 +441,15 @@
       const def = m.def, r = def.size * T;
       const x = m.x * T, y = m.y * T;
       c.save(); c.translate(x, y);
+      // 時滯織主的力場範圍
+      if (def.ability === 'chrono') {
+        const R = def.auraR * T;
+        c.save(); c.globalAlpha = 0.12 + 0.04 * Math.sin(this.t * 2);
+        circ(c, 0, 0, R, '#56e0ff'); c.globalAlpha = 0.5;
+        c.setLineDash([10, 8]); c.lineDashOffset = -this.t * 20; circ(c, 0, 0, R, null, '#9ff0ff', 1.5); c.setLineDash([]);
+        c.restore();
+      }
+      if (def.healAura) { c.globalAlpha = 0.15 + 0.05 * Math.sin(this.t * 3); circ(c, 0, 0, def.healAura.r * T, null, '#7fffb0', 2); c.globalAlpha = 1; }
       if (m.shield > 0) {
         glow(c, '#ffc83d', 10);
         c.save(); c.rotate(this.t);
@@ -367,6 +467,10 @@
       if (m.stunT > 0) {
         for (let i = 0; i < 3; i++) { const a = this.t * 6 + i * 2.1; circ(c, Math.cos(a) * r * 0.7, -r - 4 + Math.sin(a) * 3, 2.5, '#fff6a0'); }
       }
+      if (m.burnT > 0 && Math.random() < 0.4) this.parts.push({ x: x + rand(-r, r), y: y + rand(-r, r), vx: 0, vy: -40, t: 0, max: 0.4, color: '#ff7050', size: 2 });
+      if (m.markT > 0) { c.globalAlpha = 0.7; poly(c, TD.Sprites.util.ngon(4, r * 1.15, this.t * 2), null, '#2fffc0', 1.2); c.globalAlpha = 1; }
+      if (m.brittleT > 0) { c.globalAlpha = 0.5; circ(c, 0, 0, r * 0.9, 'rgba(230,250,255,0.35)'); c.globalAlpha = 1; }
+      if (m.inAura && def.ability !== 'chrono') { c.globalAlpha = 0.6; line(c, -r * 1.3, 0, -r * 2, 0, '#9ff0ff', 2); c.globalAlpha = 1; }
       if (m.shredT > 0) { c.fillStyle = '#ffd84f'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.fillText('▼', r + 4, -r); }
       if (m.hasteT > 0) { c.globalAlpha = 0.6; line(c, -r * 1.4, -r * 0.4, -r * 2.2, -r * 0.4, '#b48cff', 2); line(c, -r * 1.4, r * 0.4, -r * 2.2, r * 0.4, '#b48cff', 2); c.globalAlpha = 1; }
       // 血條
@@ -424,6 +528,17 @@
             c.restore();
             break;
           }
+          case 'nuke': {
+            c.beginPath();
+            p.trail.forEach((q, i) => (i ? c.lineTo(q.x * T, q.y * T) : c.moveTo(q.x * T, q.y * T)));
+            c.strokeStyle = 'rgba(255,220,120,0.6)'; c.lineWidth = 4; c.stroke();
+            c.save(); c.translate(x, y); c.rotate(Math.atan2(p.vy, p.vx));
+            glow(c, '#7dff6a', 14);
+            rrect(c, -8, -4, 16, 8, 3, '#e8f0e8', '#7dff6a', 1.5); poly(c, [[8, -4], [13, 0], [8, 4]], '#ffd84f');
+            noGlow(c);
+            c.restore();
+            break;
+          }
           case 'orbital': {
             // 瞄準標記：收縮的準星
             const k = Math.max(0, p.delay / 0.45);
@@ -467,10 +582,25 @@
           for (let i = 0; i < 5; i++) {
             c.rotate(this.t * 4);
             c.beginPath(); c.arc(0, 0, r * (0.4 + i * 0.15), 0, 2.4);
-            c.strokeStyle = i % 2 ? '#c9a8ff' : '#7b3cff'; c.lineWidth = 3; c.stroke();
+            c.strokeStyle = i % 2 ? (col.color ? '#ffd0dc' : '#c9a8ff') : col.color || '#7b3cff'; c.lineWidth = 3; c.stroke();
           }
-          glow(c, '#7b3cff', 30); circ(c, 0, 0, r * 0.35, '#000'); noGlow(c);
+          glow(c, col.color || '#7b3cff', 30); circ(c, 0, 0, r * 0.35, '#000'); noGlow(c);
           c.restore(); c.globalAlpha = 1;
+        } else if (col.kind === 'rift') {
+          // 維度崩解：目標身上裂開一道發光的縫
+          c.save(); c.translate(col.x, col.y); c.globalAlpha = a;
+          glow(c, '#2fffc0', 16);
+          c.beginPath(); c.moveTo(0, -22 * (0.4 + k));
+          for (let i = 1; i <= 5; i++) c.lineTo((i % 2 ? 6 : -6) * (1 - k), -22 * (0.4 + k) + i * 9 * (0.4 + k));
+          c.strokeStyle = '#e8fff8'; c.lineWidth = 3; c.stroke();
+          noGlow(c); c.restore(); c.globalAlpha = 1;
+        } else if (col.kind === 'lance') {
+          // 電漿奔流：一道由粗變細的直線
+          c.save(); c.globalAlpha = a;
+          glow(c, '#ff5050', 18);
+          line(c, col.x, col.y, col.ex, col.ey, 'rgba(255,80,80,0.6)', (col.lv5 ? 14 : 10) * a);
+          line(c, col.x, col.y, col.ex, col.ey, '#ffe0e0', 3 * a + 1);
+          noGlow(c); c.restore(); c.globalAlpha = 1;
         } else if (col.kind === 'hexdome') {
           c.save(); c.translate(col.x, col.y); c.globalAlpha = a * 0.7;
           const R = col.r * Math.min(1, k * 3);

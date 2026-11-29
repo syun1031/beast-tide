@@ -138,3 +138,5 @@ table.st .up { color: #6aff9a; }
 .diff-pick button[data-diff=hard].on { border-color: var(--red); background: #4a1424; box-shadow: 0 0 12px rgba(255,77,106,.4); }
 #diffTag { font-size: 15px; font-weight: bold; }
 #diffTag.easy { color: #6aff9a; } #diffTag.normal { color: var(--accent); } #diffTag.hard { color: var(--red); }
+.sk.ult { border-left-color: var(--gold); background: rgba(255,216,79,.06); }
+.sk.ult b { color: var(--gold); }

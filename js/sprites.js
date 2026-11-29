@@ -51,10 +51,13 @@
     rrect(c, -b, -b, b * 2, b * 2, s * 0.1, '#141c29', col + '88', 1.5);
     c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = 1;
     c.beginPath(); c.moveTo(-b, 0); c.lineTo(b, 0); c.moveTo(0, -b); c.lineTo(0, b); c.stroke();
-    // 等級燈
-    for (let i = 0; i < level; i++) {
+    // 等級燈：1~5 級亮幾格；6~9 級從左邊開始變金色；10 級全部發白光
+    for (let i = 0; i < Math.min(5, level); i++) {
       const x = -b + s * 0.1 + i * s * 0.15;
-      rrect(c, x, b - s * 0.1, s * 0.09, s * 0.05, 1, level >= 5 ? '#fff' : col);
+      const fill = level >= 10 ? '#ffffff' : level > 5 && i < level - 5 ? '#ffd84f' : level >= 5 ? '#fff' : col;
+      if (level >= 10) glow(c, col, 6);
+      rrect(c, x, b - s * 0.1, s * 0.09, s * 0.05, 1, fill);
+      noGlow(c);
     }
     const g = disabled ? 0 : 1;
     switch (type) {
@@ -149,6 +152,36 @@
         line(c, 0, 0, s * 0.3, 0, '#d4c27a', 2);
         glow(c, col, 10 * g);
         circ(c, s * 0.3, 0, s * 0.05, '#fff2a8');
+        noGlow(c);
+        break;
+      }
+      case 'ripper': {
+        // 菱形底座＋兩片會開合的裂解刃
+        poly(c, ngon(4, s * 0.36, 0), '#0e2a24', col + '99', 1.5);
+        c.save(); c.rotate(-t * 1.2);
+        for (let i = 0; i < 4; i++) { c.rotate(TAU / 4); line(c, s * 0.2, 0, s * 0.3, 0, col + '88', 2); }
+        c.restore();
+        c.rotate(ang);
+        const open = 0.25 + 0.12 * Math.sin(t * 5);
+        for (const sd of [-1, 1]) {
+          c.save(); c.rotate(sd * open);
+          poly(c, [[s * 0.05, 0], [s * 0.4, sd * s * 0.04], [s * 0.12, sd * s * 0.14]], '#bfffee', col, 1.2);
+          c.restore();
+        }
+        glow(c, col, 14 * g);
+        circ(c, 0, 0, s * 0.1, g ? '#e8fff8' : '#456', col, 2);
+        noGlow(c);
+        break;
+      }
+      case 'plasma': {
+        circ(c, 0, 0, s * 0.35, '#2a0e10', col + '88', 1.5);
+        c.rotate(ang);
+        rrect(c, -s * 0.2, -s * 0.16, s * 0.34, s * 0.32, 5, '#4a1a1c', col, 1.5);
+        // 兩條導軌
+        for (const sd of [-1, 1]) rrect(c, s * 0.05, sd * s * 0.1 - s * 0.03, s * 0.38, s * 0.06, 2, '#8a8f98', '#cfd3da', 1);
+        glow(c, col, 16 * g);
+        line(c, s * 0.08, 0, s * 0.4, 0, g ? `rgba(255,120,120,${0.5 + 0.4 * Math.sin(t * 9)})` : '#433', 3);
+        circ(c, -s * 0.06, 0, s * 0.08, g ? '#ffd0d0' : '#544');
         noGlow(c);
         break;
       }
@@ -250,6 +283,39 @@
         rrect(c, sx - s * 0.04, sy - s * 0.03, s * 0.08, s * 0.06, 1, '#ddd');
         rrect(c, sx - s * 0.16, sy - s * 0.02, s * 0.1, s * 0.04, 1, '#4a6fd0');
         rrect(c, sx + s * 0.06, sy - s * 0.02, s * 0.1, s * 0.04, 1, '#4a6fd0');
+        break;
+      }
+      case 'ripper': {
+        rrect(c, -s * 0.06, -s * 0.42, s * 0.12, s * 0.3, 2, '#1c4a40');
+        const y = -s * 0.56;
+        // 兩片上下開合的裂解刃
+        const open = 0.18 + 0.1 * Math.sin(t * 5);
+        for (const sd of [-1, 1]) {
+          c.save(); c.translate(0, y); c.rotate(-sd * open);
+          poly(c, [[0, 0], [s * 0.38, -sd * s * 0.02], [s * 0.1, -sd * s * 0.12]], '#bfffee', col, 1.5);
+          c.restore();
+        }
+        glow(c, col, 18);
+        circ(c, 0, y, s * 0.08, '#e8fff8', col, 2);
+        noGlow(c);
+        // 空間裂縫
+        c.globalAlpha = 0.6;
+        c.beginPath(); c.moveTo(s * 0.42, y - s * 0.12);
+        for (let i = 1; i <= 4; i++) c.lineTo(s * 0.42 + Math.sin(t * 7 + i) * s * 0.03, y - s * 0.12 + i * s * 0.06);
+        c.strokeStyle = col; c.lineWidth = 2; c.stroke();
+        c.globalAlpha = 1;
+        break;
+      }
+      case 'plasma': {
+        rrect(c, -s * 0.14, -s * 0.3, s * 0.28, s * 0.18, 4, '#4a1a1c', col, 1.5);
+        c.save(); c.translate(0, -s * 0.38); c.rotate(-0.25);
+        rrect(c, -s * 0.18, -s * 0.09, s * 0.3, s * 0.18, 4, '#5a2224', col, 1.5);
+        for (const sd of [-1, 1]) rrect(c, s * 0.1, sd * s * 0.055 - s * 0.02, s * 0.36, s * 0.04, 2, '#9aa0a8');
+        glow(c, col, 16);
+        line(c, s * 0.12, 0, s * 0.46, 0, `rgba(255,140,140,${0.6 + 0.3 * Math.sin(t * 9)})`, 3);
+        circ(c, -s * 0.05, 0, s * 0.06, '#ffd0d0');
+        noGlow(c);
+        c.restore();
         break;
       }
     }
@@ -482,6 +548,132 @@
         noGlow(c);
         break;
       }
+      case 'blinker': {
+        // 閃現殘影
+        c.globalAlpha = 0.25;
+        ell(c, -r * 0.9, 0, r * 0.6, r * 0.45, 0, col);
+        c.globalAlpha = 1;
+        for (const sd of [-1, 1]) for (const x of [-0.35, 0.3]) line(c, x * r, sd * r * 0.35, (x - 0.15) * r, sd * r * 0.8, '#8a8f30', 2);
+        ell(c, 0, 0, r * 0.7, r * 0.5, 0, col, '#8a8f30', 1.5);
+        glow(c, '#ffffff', 10);
+        poly(c, [[-r * 0.1, -r * 0.3], [r * 0.15, -r * 0.05], [-r * 0.05, 0], [r * 0.15, r * 0.3], [-r * 0.15, r * 0.05], [0, 0]], '#ffffff');
+        noGlow(c);
+        circ(c, r * 0.7, 0, r * 0.25, '#c8cf40');
+        circ(c, r * 0.82, -r * 0.1, r * 0.06, '#222');
+        circ(c, r * 0.82, r * 0.1, r * 0.06, '#222');
+        break;
+      }
+      case 'shardwasp': {
+        const sp = r * (1.0 + 0.3 * flap);
+        for (const sd of [-1, 1]) {
+          poly(c, [[r * 0.1, 0], [-r * 0.1, sd * sp], [-r * 0.45, sd * sp * 0.8]], 'rgba(255,200,240,0.55)', '#ffe0f6', 1);
+          poly(c, [[-r * 0.1, 0], [-r * 0.5, sd * sp * 0.6], [-r * 0.65, sd * sp * 0.35]], 'rgba(255,170,230,0.4)', '#ffd0f0', 1);
+        }
+        ell(c, -r * 0.4, 0, r * 0.45, r * 0.22, 0, '#3a1430');
+        for (let i = 0; i < 3; i++) line(c, -r * (0.2 + i * 0.2), -r * 0.2, -r * (0.2 + i * 0.2), r * 0.2, col, 2);
+        ell(c, r * 0.2, 0, r * 0.28, r * 0.2, 0, col, '#ffe0f6', 1);
+        line(c, -r * 0.85, 0, -r * 1.1, 0, '#ffe0f6', 1.5);
+        circ(c, r * 0.42, -r * 0.08, r * 0.06, '#7fffe0');
+        circ(c, r * 0.42, r * 0.08, r * 0.06, '#7fffe0');
+        break;
+      }
+      case 'crystalcrab': {
+        for (const sd of [-1, 1]) {
+          for (let i = 0; i < 3; i++) line(c, -r * 0.3 + i * r * 0.3, sd * r * 0.5, -r * 0.45 + i * r * 0.3, sd * r * 1.0, '#2f5f80', 3);
+          line(c, r * 0.4, sd * r * 0.45, r * 0.8, sd * r * 0.7, '#2f5f80', 4);
+          poly(c, [[r * 0.75, sd * r * 0.55], [r * 1.25, sd * r * 0.65], [r * 1.05, sd * r * 0.85], [r * 0.75, sd * r * 0.85]], '#8fd8ff', '#e0f6ff', 1.5);
+        }
+        ell(c, 0, 0, r * 0.8, r * 0.65, 0, '#2a5a7a', '#bfeaff', 2);
+        // 晶體背甲
+        glow(c, '#aef0ff', 8);
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * TAU + 0.3;
+          poly(c, ngon(6, r * 0.2, a).map(([x, y]) => [x + Math.cos(a) * r * 0.38, y + Math.sin(a) * r * 0.3]), col, '#e8faff', 1);
+        }
+        poly(c, ngon(6, r * 0.24, 0), '#d8f6ff', '#ffffff', 1.5);
+        noGlow(c);
+        break;
+      }
+      case 'phoenix': {
+        const sp = r * (1.3 + 0.3 * flap);
+        const reborn = m && m.reborn;
+        glow(c, reborn ? '#ffffff' : '#ff7a1f', 16);
+        for (const sd of [-1, 1]) {
+          poly(c, [[r * 0.3, 0], [-r * 0.1, sd * sp], [-r * 0.45, sd * sp * 0.85], [-r * 0.35, sd * sp * 0.5], [-r * 0.5, sd * r * 0.2]], reborn ? '#ffe9a0' : '#ff7a1f', '#ffe08a', 1.5);
+          poly(c, [[r * 0.1, sd * r * 0.1], [-r * 0.15, sd * sp * 0.7], [-r * 0.3, sd * sp * 0.45]], '#ffd040');
+        }
+        // 火焰尾羽
+        for (let i = 0; i < 3; i++) {
+          const w = Math.sin(t * 8 + i) * r * 0.15;
+          poly(c, [[-r * 0.4, (i - 1) * r * 0.12], [-r * (1.2 + i * 0.1), (i - 1) * r * 0.35 + w], [-r * 0.6, (i - 1) * r * 0.05]], i === 1 ? '#ffd040' : '#ff5a1f');
+        }
+        noGlow(c);
+        ell(c, 0, 0, r * 0.5, r * 0.22, 0, '#ffae3d', '#fff0b0', 1.5);
+        poly(c, [[r * 0.85, 0], [r * 0.5, -r * 0.1], [r * 0.5, r * 0.1]], '#fff0b0');
+        circ(c, r * 0.4, -r * 0.08, r * 0.05, '#fff');
+        break;
+      }
+      case 'scorpion': {
+        for (const sd of [-1, 1]) {
+          for (let i = 0; i < 4; i++) line(c, -r * 0.4 + i * r * 0.25, sd * r * 0.35, -r * 0.55 + i * r * 0.25 + Math.sin(t * 8 + i) * r * 0.05, sd * r * 0.85, '#1f6a45', 2.5);
+          line(c, r * 0.4, sd * r * 0.3, r * 0.85, sd * r * 0.55, '#1f6a45', 4);
+          poly(c, [[r * 0.8, sd * r * 0.45], [r * 1.25, sd * r * 0.4], [r * 1.0, sd * r * 0.7]], col, '#b0ffd6', 1.5);
+        }
+        // 往前彎的尾刺
+        c.beginPath(); c.moveTo(-r * 0.6, 0);
+        c.quadraticCurveTo(-r * 1.3, Math.sin(t * 2) * r * 0.3, -r * 0.6, Math.sin(t * 2) * r * 0.2 - r * 0.1);
+        c.strokeStyle = '#2aa56a'; c.lineWidth = r * 0.18; c.stroke();
+        glow(c, '#7fffb0', 12);
+        circ(c, -r * 0.6, Math.sin(t * 2) * r * 0.2 - r * 0.1, r * 0.12, '#c8ffe0');
+        noGlow(c);
+        ell(c, 0, 0, r * 0.7, r * 0.45, 0, '#1d5a3d', '#7fffb0', 2);
+        for (let i = 0; i < 3; i++) line(c, -r * 0.4 + i * r * 0.3, -r * 0.4, -r * 0.4 + i * r * 0.3, r * 0.4, '#2aa56a', 1.5);
+        circ(c, r * 0.55, -r * 0.12, r * 0.06, '#ff4d4d');
+        circ(c, r * 0.55, r * 0.12, r * 0.06, '#ff4d4d');
+        break;
+      }
+      case 'chrono': {
+        // 時鐘光環（力場範圍另外由畫面層畫）
+        c.save(); c.rotate(t * 0.6);
+        glow(c, col, 12);
+        for (let i = 0; i < 12; i++) { c.rotate(TAU / 12); line(c, r * 0.95, 0, r * (i % 3 ? 1.05 : 1.15), 0, '#bff4ff', i % 3 ? 1.5 : 3); }
+        noGlow(c);
+        c.restore();
+        for (let i = 0; i < 3; i++) for (const sd of [-1, 1]) line(c, -r * 0.3 + i * r * 0.3, sd * r * 0.4, -r * 0.45 + i * r * 0.3, sd * r * 0.85, '#1f5a70', 3);
+        ell(c, 0, 0, r * 0.7, r * 0.58, 0, '#14384a', '#9ff0ff', 2);
+        circ(c, 0, 0, r * 0.4, '#0a2030', col, 2);
+        c.save(); c.rotate(t * 3); line(c, 0, 0, r * 0.32, 0, '#ffffff', 2.5); c.restore();
+        c.save(); c.rotate(t * 0.4); line(c, 0, 0, r * 0.22, 0, col, 3); c.restore();
+        circ(c, r * 0.65, 0, r * 0.18, '#1f5a70', '#9ff0ff', 1.5);
+        break;
+      }
+      case 'devourer': {
+        // 吸積盤
+        c.save(); c.rotate(-t * 1.5);
+        for (let i = 0; i < 3; i++) {
+          c.rotate(TAU / 3);
+          c.beginPath(); c.arc(0, 0, r * (1.05 + i * 0.08), 0, 2);
+          c.strokeStyle = i === 1 ? '#ffd0dc' : col + 'aa'; c.lineWidth = 2.5; c.stroke();
+        }
+        c.restore();
+        for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) line(c, -r * 0.45 + i * r * 0.28, sd * r * 0.5, -r * 0.6 + i * r * 0.28, sd * r * 0.95, '#5a1024', 4);
+        ell(c, -r * 0.1, 0, r * 0.8, r * 0.65, 0, '#3a0a1a', '#ff8aa8', 2);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * TAU;
+          poly(c, [[Math.cos(a) * r * 0.45 - r * 0.1, Math.sin(a) * r * 0.4], [Math.cos(a) * r * 0.75 - r * 0.1, Math.sin(a) * r * 0.62], [Math.cos(a + 0.3) * r * 0.5 - r * 0.1, Math.sin(a + 0.3) * r * 0.45]], '#ff3d6e');
+        }
+        // 核心＝一張大嘴
+        glow(c, '#ff3d6e', 22);
+        circ(c, -r * 0.1, 0, r * 0.3, '#000', '#ff8aa8', 2.5);
+        noGlow(c);
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * TAU + t;
+          line(c, -r * 0.1 + Math.cos(a) * r * 0.3, Math.sin(a) * r * 0.3, -r * 0.1 + Math.cos(a) * r * 0.18, Math.sin(a) * r * 0.18, '#ffe0e8', 1.5);
+        }
+        circ(c, r * 0.6, -r * 0.18, r * 0.07, '#ffe04a');
+        circ(c, r * 0.6, r * 0.18, r * 0.07, '#ffe04a');
+        break;
+      }
     }
     c.restore();
   };
@@ -661,6 +853,122 @@
         poly(c, [[r * 1.15, -r * 0.5], [r * 0.75, -r * 0.7], [r * 0.7, -r * 0.45]], '#3a1a6e', '#b48cff', 1.5);
         line(c, r * 0.78, -r * 0.68, r * 0.6, -r * 0.92, '#e0d0ff', 2);
         glow(c, '#ff4dff', 12); circ(c, r * 0.9, -r * 0.6, r * 0.04, '#ff4dff'); noGlow(c);
+        break;
+      }
+      case 'blinker': {
+        // 閃現：本體每隔一段時間往前跳一下，留下殘影
+        const ph = (t % 2) / 2, jump = ph > 0.85 ? (ph - 0.85) / 0.15 : 0;
+        c.globalAlpha = 0.3 * (1 - jump);
+        ell(c, -r * 0.9, -r * 0.45, r * 0.55, r * 0.32, 0, col);
+        c.globalAlpha = 1;
+        c.save(); c.translate(jump * r * 0.4, 0);
+        for (let i = 0; i < 2; i++) leg(-r * 0.3 + i * r * 0.55, r * 0.3, i * 3, '#8a8f30', 3);
+        ell(c, 0, -r * 0.48, r * 0.6, r * 0.3, 0, col, '#8a8f30', 1.5);
+        circ(c, r * 0.6, -r * 0.6, r * 0.2, '#c8cf40');
+        circ(c, r * 0.7, -r * 0.65, r * 0.04, '#222');
+        glow(c, '#fff', 10);
+        poly(c, [[-r * 0.05, -r * 0.72], [r * 0.12, -r * 0.52], [-r * 0.02, -r * 0.5], [r * 0.1, -r * 0.3], [-r * 0.12, -r * 0.5], [0, -r * 0.52]], '#fff');
+        noGlow(c);
+        c.restore();
+        break;
+      }
+      case 'shardwasp': {
+        ell(c, -r * 0.35, r * 0.05, r * 0.35, r * 0.18, 0.2, '#3a1430');
+        for (let i = 0; i < 3; i++) line(c, -r * (0.15 + i * 0.15), -r * 0.1, -r * (0.18 + i * 0.15), r * 0.2, col, 2);
+        line(c, -r * 0.7, r * 0.15, -r * 0.9, r * 0.3, '#ffe0f6', 1.5);
+        ell(c, r * 0.15, 0, r * 0.22, r * 0.16, 0, col, '#ffe0f6', 1);
+        poly(c, [[0, -r * 0.1], [-r * 0.4, -r * (0.5 + flap * 0.4)], [-r * 0.15, -r * 0.1]], 'rgba(255,200,240,0.55)', '#ffe0f6', 1);
+        poly(c, [[r * 0.05, -r * 0.1], [r * 0.25, -r * (0.55 + flap * 0.4)], [r * 0.15, -r * 0.1]], 'rgba(255,200,240,0.45)', '#ffe0f6', 1);
+        circ(c, r * 0.3, -r * 0.04, r * 0.05, '#7fffe0');
+        break;
+      }
+      case 'crystalcrab': {
+        for (let i = 0; i < 3; i++) leg(-r * 0.5 + i * r * 0.45, r * 0.35, i * 1.4, '#2f5f80', 3.5);
+        ell(c, 0, -r * 0.5, r * 0.8, r * 0.28, 0, '#2a5a7a', '#bfeaff', 2);
+        glow(c, '#aef0ff', 10);
+        for (let i = 0; i < 5; i++) {
+          const x = -r * 0.55 + i * r * 0.27, hgt = r * (0.35 + (i % 2) * 0.2);
+          poly(c, [[x - r * 0.1, -r * 0.65], [x, -r * 0.65 - hgt], [x + r * 0.1, -r * 0.65]], col, '#e8faff', 1);
+        }
+        noGlow(c);
+        line(c, r * 0.6, -r * 0.5, r * 0.95, -r * 0.85, '#2f5f80', 5);
+        poly(c, [[r * 0.85, -r * 0.8], [r * 1.35, -r * 1.05], [r * 1.2, -r * 0.75], [r * 0.9, -r * 0.65]], '#8fd8ff', '#e0f6ff', 1.5);
+        circ(c, r * 0.7, -r * 0.6, r * 0.05, '#fff');
+        break;
+      }
+      case 'phoenix': {
+        glow(c, '#ff7a1f', 18);
+        for (let i = 0; i < 3; i++) {
+          const w = Math.sin(t * 7 + i) * r * 0.12;
+          poly(c, [[-r * 0.4, 0], [-r * (1.25 + i * 0.12), (i - 1) * r * 0.3 + w], [-r * 0.55, r * 0.08]], i === 1 ? '#ffd040' : '#ff5a1f');
+        }
+        poly(c, [[0, -r * 0.05], [-r * 0.55, -r * (0.85 + flap * 0.5)], [-r * 0.2, -r * 0.5], [r * 0.35, -r * (0.9 + flap * 0.5)], [r * 0.25, -r * 0.05]], '#ff7a1f', '#ffe08a', 1.5);
+        noGlow(c);
+        ell(c, 0, 0, r * 0.5, r * 0.2, 0, '#ffae3d', '#fff0b0', 1.5);
+        c.beginPath(); c.moveTo(r * 0.4, -r * 0.05); c.quadraticCurveTo(r * 0.6, -r * 0.3, r * 0.65, -r * 0.4);
+        c.strokeStyle = '#ffae3d'; c.lineWidth = r * 0.14; c.stroke();
+        poly(c, [[r * 0.95, -r * 0.4], [r * 0.65, -r * 0.48], [r * 0.65, -r * 0.33]], '#fff0b0');
+        poly(c, [[r * 0.6, -r * 0.48], [r * 0.5, -r * 0.7], [r * 0.7, -r * 0.5]], '#ff5a1f');
+        circ(c, r * 0.68, -r * 0.43, r * 0.04, '#fff');
+        break;
+      }
+      case 'scorpion': {
+        for (let i = 0; i < 4; i++) leg(-r * 0.6 + i * r * 0.35, r * 0.3, i, '#1f6a45', 3);
+        ell(c, -r * 0.1, -r * 0.42, r * 0.75, r * 0.24, 0, '#1d5a3d', '#7fffb0', 2);
+        // 高舉的尾刺
+        c.beginPath(); c.moveTo(-r * 0.7, -r * 0.45);
+        c.bezierCurveTo(-r * 1.2, -r * 1.0, -r * 0.6, -r * 1.6, -r * 0.05, -r * (1.3 + Math.sin(t * 2) * 0.06));
+        c.strokeStyle = '#2aa56a'; c.lineWidth = r * 0.16; c.stroke();
+        glow(c, '#7fffb0', 14);
+        poly(c, [[-r * 0.05, -r * 1.42], [r * 0.2, -r * 1.25], [-r * 0.05, -r * 1.18]], '#c8ffe0');
+        // 再生光環
+        c.globalAlpha = 0.25 + 0.1 * Math.sin(t * 3);
+        c.beginPath(); c.arc(0, -r * 0.4, r * 1.25, Math.PI, TAU); c.strokeStyle = '#7fffb0'; c.lineWidth = 3; c.stroke();
+        c.globalAlpha = 1;
+        noGlow(c);
+        line(c, r * 0.5, -r * 0.42, r * 0.95, -r * 0.6, '#1f6a45', 4);
+        poly(c, [[r * 0.9, -r * 0.7], [r * 1.3, -r * 0.62], [r * 0.95, -r * 0.45]], col, '#b0ffd6', 1.5);
+        circ(c, r * 0.55, -r * 0.5, r * 0.05, '#ff4d4d');
+        break;
+      }
+      case 'chrono': {
+        for (let i = 0; i < 3; i++) leg(-r * 0.45 + i * r * 0.45, r * 0.4, i * 1.3, '#1f5a70', 4);
+        ell(c, 0, -r * 0.6, r * 0.7, r * 0.3, 0, '#14384a', '#9ff0ff', 2);
+        // 背上的懸浮時鐘
+        const y = -r * 1.25;
+        glow(c, col, 18);
+        circ(c, 0, y, r * 0.42, '#0a2030', col, 3);
+        noGlow(c);
+        for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; line(c, Math.cos(a) * r * 0.32, y + Math.sin(a) * r * 0.32, Math.cos(a) * r * 0.38, y + Math.sin(a) * r * 0.38, '#bff4ff', i % 3 ? 1 : 2.5); }
+        c.save(); c.translate(0, y);
+        c.save(); c.rotate(t * 3); line(c, 0, 0, r * 0.3, 0, '#ffffff', 2); c.restore();
+        c.save(); c.rotate(t * 0.4); line(c, 0, 0, r * 0.2, 0, col, 3); c.restore();
+        c.restore();
+        // 環繞的時間碎片
+        for (let i = 0; i < 4; i++) {
+          const a = t * 1.5 + i * 1.57;
+          poly(c, ngon(4, r * 0.06, a).map(([a1, b1]) => [a1 + Math.cos(a) * r * 0.75, b1 + y + Math.sin(a) * r * 0.25]), '#bff4ff');
+        }
+        circ(c, r * 0.7, -r * 0.65, r * 0.18, '#1f5a70', '#9ff0ff', 1.5);
+        break;
+      }
+      case 'devourer': {
+        for (let i = 0; i < 4; i++) rrect(c, -r * 0.6 + i * r * 0.38, -r * 0.4, r * 0.2, r * 0.4, 4, '#3a0a1a');
+        ell(c, 0, -r * 0.85, r * 0.85, r * 0.55, 0, '#3a0a1a', '#ff8aa8', 2);
+        for (let i = 0; i < 5; i++) poly(c, [[-r * 0.6 + i * r * 0.3, -r * 1.25], [-r * 0.5 + i * r * 0.3, -r * (1.6 + (i % 2) * 0.15)], [-r * 0.4 + i * r * 0.3, -r * 1.25]], '#ff3d6e');
+        // 張開的大嘴
+        const mouth = 0.5 + 0.5 * Math.sin(t * 2);
+        c.save(); c.translate(r * 0.7, -r * 0.85);
+        poly(c, [[0, 0], [r * 0.55, -r * (0.15 + mouth * 0.3)], [r * 0.1, -r * 0.35]], '#5a1024', '#ff8aa8', 1.5);
+        poly(c, [[0, 0], [r * 0.55, r * (0.15 + mouth * 0.3)], [r * 0.1, r * 0.35]], '#5a1024', '#ff8aa8', 1.5);
+        glow(c, '#ff3d6e', 20); circ(c, r * 0.15, 0, r * 0.14 * (0.6 + mouth * 0.4), '#000', '#ff3d6e', 2); noGlow(c);
+        c.restore();
+        // 被吸進去的光點
+        for (let i = 0; i < 6; i++) {
+          const k = (t * 0.8 + i / 6) % 1;
+          circ(c, r * 0.85 + (1 - k) * r * 0.9, -r * 0.85 + Math.sin(i * 2) * (1 - k) * r * 0.5, r * 0.03 + (1 - k) * r * 0.03, '#ffd0dc');
+        }
+        circ(c, r * 0.35, -r * 1.05, r * 0.06, '#ffe04a');
         break;
       }
     }

@@ -83,7 +83,7 @@
       const d = Math.hypot(m.x - tile.x, m.y - tile.y);
       if (d < Math.max(bd, m.def.size + 0.15) && (!best || d < bd)) { best = m; bd = d; }
     }
-    if (best) { ui.selected = null; ui.selectedMonster = best.type; showMonsterInfo(best.type); return; }
+    if (best) { ui.selected = null; ui.selectedMonster = best.type; ui.infoKey = ''; showMonsterInfo(best.type, best); return; }
     ui.selected = null; ui.selectedMonster = null; ui.infoKey = '';
     $('info').innerHTML = '<p class="hint">把滑鼠移到設施上可以看介紹；點地圖上的設施可以升級或拆除；點怪獸可以看弱點。</p>';
   });
@@ -97,12 +97,13 @@
   function showTowerInfo(type, t) {
     const d = TD.TOWERS[type];
     const lv = t ? t.level : 1;
+    const cap = game.maxLevel();
     const cur = { dmg: d.dmg * TD.levelMult(lv), rate: d.rate * TD.levelMult(lv) };
-    const nxt = lv < 5 ? { dmg: d.dmg * TD.levelMult(lv + 1), rate: d.rate * TD.levelMult(lv + 1) } : null;
+    const nxt = lv < cap ? { dmg: d.dmg * TD.levelMult(lv + 1), rate: d.rate * TD.levelMult(lv + 1) } : null;
     const up = (a, b, f) => (b ? ` <span class="up">→ ${f(b)}</span>` : '');
     const f1 = (v) => (Math.round(v * 10) / 10).toString();
     const dmgLabel = type === 'prism' ? '每秒傷害' : '傷害';
-    const key = 'T' + type + (t ? t.id + ':' + t.level + ':' + (game.money >= game.upgradeCost(t)) : '');
+    const key = 'T' + type + cap + (t ? t.id + ':' + t.level + ':' + (game.money >= game.upgradeCost(t)) : '');
     if (ui.infoKey === key) return;
     ui.infoKey = key;
     $('info').style.setProperty('--c', d.color);
@@ -117,38 +118,48 @@
         <tr><td>特殊效果</td><td>${d.trait}</td></tr>
       </table>
       <div class="sk ${lv >= 5 ? '' : 'off'}"><b>Lv5 技能：${d.skill}</b>${lv >= 5 ? '（已解鎖）' : ''}<br>${d.skillDesc}</div>
+      <div class="sk ult ${lv >= 10 ? '' : 'off'}"><b>Lv10 終極技能：${d.ult}</b>${lv >= 10 ? '（已解鎖）' : cap < 10 ? `（第 ${TD.LEVEL_CAP_WAVE} 波開放）` : ''}<br>${d.ultDesc}</div>
       <div class="counter">${d.tip}</div>
       ${t ? `<div class="btns">
-        <button id="bUp" ${lv >= 5 || game.money < game.upgradeCost(t) ? 'disabled' : ''}>${lv >= 5 ? '已滿級' : `升級 $${game.upgradeCost(t)} (U)`}</button>
+        <button id="bUp" ${lv >= cap || game.money < game.upgradeCost(t) ? 'disabled' : ''}>${lv >= 10 ? '已滿級' : lv >= cap ? `第 ${TD.LEVEL_CAP_WAVE} 波開放 6 級` : `升級 $${game.upgradeCost(t)} (U)`}</button>
         <button id="bSell">拆除 +$${game.sellValue(t)} (S)</button></div>
-        <div style="font-size:11px;color:var(--dim);margin-top:4px">擊殺數：${t.kills}</div>` : `<div style="font-size:12px;color:var(--dim);margin-top:6px">建造費 $${d.cost}　升級加成：2級 +10%、3級 +15%、4級 +20%、5級 +15% 並解鎖技能</div>`}`;
+        <div style="font-size:11px;color:var(--dim);margin-top:4px">擊殺數：${t.kills}</div>` : `<div style="font-size:12px;color:var(--dim);margin-top:6px">建造費 $${d.cost}　升級加成：2級 +10%、3級 +15%、4級 +20%、5級 +15% 並解鎖技能；第 ${TD.LEVEL_CAP_WAVE} 波起 6~9 級各 +25%，10 級解鎖終極技能</div>`}`;
     if (t) {
       $('bUp').onclick = () => { if (game.upgrade(t)) { ui.infoKey = ''; showTowerInfo(type, t); } };
       $('bSell').onclick = () => { game.sell(t); ui.selected = null; ui.infoKey = ''; $('info').innerHTML = ''; };
     }
   }
-  function showMonsterInfo(type) {
+  function showMonsterInfo(type, m) {
     const d = TD.MONSTERS[type];
     const key = 'M' + type + game.wave;
     if (ui.infoKey === key) return;
     ui.infoKey = key;
     const tier = TD.tierOf(Math.max(1, game.wave));
-    $('info').innerHTML = monsterCard(d, tier, true);
+    $('info').innerHTML = monsterCard(d, tier, true, m);
   }
   // 和引擎 spawn() 用同一套算法：基礎血量 ×（菁英怪以外）每 10 波強化倍率 × 難度倍率
-  function monsterHp(d, tier) {
-    return Math.round((d.rank === 'elite' ? d.hp : d.hp * TD.HP_TIER[tier]) * game.diff.hp);
+  function monsterHp(d, tier, base) {
+    return Math.round((d.rank === 'elite' ? base || d.hp : d.hp * TD.HP_TIER[tier]) * game.diff.hp);
   }
-  function monsterCard(d, tier, withCanvas) {
+  // 菁英怪每次登場的血量（已乘難度）
+  function eliteHpList(d) {
+    return TD.eliteAppearances(d.id).map(([w, hp]) => `第 ${w} 波 ${monsterHp(d, 0, hp)}`).join('<br>');
+  }
+  function monsterCard(d, tier, withCanvas, m) {
+    const elite = d.rank === 'elite';
+    const hpCell = elite
+      ? (m ? `${Math.round(m.maxHp)}<br>` : '') + `<span style="color:var(--dim);font-size:11px">${eliteHpList(d)}（${game.diff.name} ${Math.round(game.diff.hp * 100)}%）</span>`
+      : `${monsterHp(d, tier)}<span style="color:var(--dim);font-size:11px">（${game.diff.name} ${Math.round(game.diff.hp * 100)}%${tier ? `・第 ${tier + 1} 階強化` : ''}）</span>`;
+    const intro = elite ? `第 ${TD.eliteAppearances(d.id).map((a) => a[0]).join('、')} 波` : `第 ${d.intro} 波`;
     return `<div class="ic-head"><b style="color:${d.color}">${d.name}</b><span class="en">${d.en}</span>
         <span class="rank ${d.rank}">${TD.RANK_NAME[d.rank]}</span>${d.air ? '<span class="tag air">空中</span>' : '<span class="tag gnd">地面</span>'}</div>
       ${withCanvas ? `<canvas class="side-cv" data-side="monster" data-type="${d.id}" width="560" height="300"></canvas>` : ''}
       <table class="st">
-        <tr><td>血量</td><td>${monsterHp(d, tier)}<span style="color:var(--dim);font-size:11px">（${game.diff.name} ${Math.round(game.diff.hp * 100)}%${tier && d.rank !== 'elite' ? `・第 ${tier + 1} 階強化` : ''}）</span></td></tr>
+        <tr><td>血量</td><td>${hpCell}</td></tr>
         <tr><td>移速</td><td>${d.speed} 格/秒</td></tr>
         <tr><td>減傷</td><td>${pct(d.armor)}</td></tr>
         <tr><td>賞金</td><td>$${Math.round(d.bounty * TD.BOUNTY_TIER[tier])}</td></tr>
-        <tr><td>登場</td><td>第 ${d.intro} 波${d.rank === 'elite' ? '（只出現這一波）' : ''}</td></tr>
+        <tr><td>登場</td><td>${intro}</td></tr>
         <tr><td>突破</td><td>${d.mustKill ? '<b style="color:var(--red)">直接失敗</b>' : d.leakCost ? `<b style="color:var(--red)">扣 ${d.leakCost} 條命</b>` : '扣 1 條命'}</td></tr>
       </table>
       <div class="sk" style="--c:${d.color}"><b>特色</b><br>${d.feature}</div>
@@ -171,10 +182,11 @@
           <canvas data-top="tower" data-type="${id}" width="256" height="150"></canvas><div class="lbl2">俯視圖（遊戲中）</div></div>
           <div class="body"><b class="n" style="color:${d.color}">${d.name}</b> <span class="tag ${d.air ? 'air' : 'gnd'}">${d.air ? '對空+陸' : '僅對陸'}</span>
           <div style="color:var(--dim);font-size:11px">${d.en}｜建造 $${d.cost}｜第 ${d.unlock} 波解鎖</div>
-          <table class="st"><tr><td>${id === 'prism' ? '每秒傷害' : '傷害'}</td><td>${d.dmg}（5級 ${Math.round(d.dmg * 1.6)}）</td></tr>
-          <tr><td>攻速</td><td>${d.rate} 次/秒（5級 ${Math.round(d.rate * 1.6 * 100) / 100}）</td></tr>
+          <table class="st"><tr><td>${id === 'prism' ? '每秒傷害' : '傷害'}</td><td>${d.dmg}（5級 ${Math.round(d.dmg * TD.levelMult(5))}／10級 ${Math.round(d.dmg * TD.levelMult(10))}）</td></tr>
+          <tr><td>攻速</td><td>${d.rate} 次/秒（5級 ${Math.round(d.rate * TD.levelMult(5) * 100) / 100}／10級 ${Math.round(d.rate * TD.levelMult(10) * 100) / 100}）</td></tr>
           <tr><td>射程</td><td>${d.range} 格</td></tr><tr><td>特殊效果</td><td>${d.trait}</td></tr></table>
-          <div class="sk"><b>Lv5：${d.skill}</b><br>${d.skillDesc}</div></div></div>`;
+          <div class="sk"><b>Lv5：${d.skill}</b><br>${d.skillDesc}</div>
+          <div class="sk ult"><b>Lv10 終極：${d.ult}</b><br>${d.ultDesc}</div></div></div>`;
       });
       html += '</div>';
     } else {
@@ -323,7 +335,7 @@
     if (e.code === 'Space') { e.preventDefault(); startWave(); }
     else if (e.key === 'p' || e.key === 'P') { ui.paused = !ui.paused; ui.pausedBy = null; }
     else if (e.key === 'Escape') { endDrag(); ui.selected = null; closeCodex(); }
-    else if (/^[1-7]$/.test(e.key)) { const id = TD.TOWER_ORDER[+e.key - 1]; if (game.isUnlocked(id)) startDrag(id); }
+    else if (/^[1-9]$/.test(e.key) && TD.TOWER_ORDER[+e.key - 1]) { const id = TD.TOWER_ORDER[+e.key - 1]; if (game.isUnlocked(id)) startDrag(id); }
     else if ((e.key === 'u' || e.key === 'U') && ui.selected) { game.upgrade(ui.selected); ui.infoKey = ''; }
     else if ((e.key === 's' || e.key === 'S') && ui.selected) { game.sell(ui.selected); ui.selected = null; $('info').innerHTML = ''; }
   });
@@ -347,9 +359,16 @@
       case 'waveStart':
         toast(`第 ${ev.wave} 波`, 'big', 1300);
         ev.fresh.forEach((id, i) => setTimeout(() => announceNew(id), 400 + i * 300));
+        // 重複登場的菁英怪也提醒一下
+        { const again = ev.elites.filter((id) => !ev.fresh.includes(id));
+          if (again.length) setTimeout(() => toast(`⚠ 菁英怪再度來襲：${again.map((id) => `<b style="color:${TD.MONSTERS[id].color}">${TD.MONSTERS[id].name}</b>`).join('、')}`, 'big', 3500), 500); }
         break;
       case 'waveClear':
         toast(`第 ${ev.wave} 波清除！ 獎勵 <b style="color:var(--gold)">+$${ev.bonus}</b>`, '', 2200);
+        if (ev.wave === TD.LEVEL_CAP_WAVE - 1) {
+          setTimeout(() => TD.Audio.play('max'), 900);
+          setTimeout(() => toast('⚡ 第一階段完成！設施等級上限提升到 <b style="color:var(--gold)">10 級</b>（6~9 級各 +25%，10 級解鎖終極技能）', 'big', 4500), 900);
+        }
         TD.TOWER_ORDER.forEach((id) => {
           if (!prevUnlocked.has(id) && game.isUnlocked(id)) {
             prevUnlocked.add(id);
