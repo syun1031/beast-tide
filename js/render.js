@@ -59,13 +59,12 @@
           }
         }
       // 道路
-      for (const p of TD.paths) {
-        c.lineCap = 'square'; c.lineJoin = 'miter';
-        const tr = (pts) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x * T, y * T) : c.moveTo(x * T, y * T))); };
-        tr(p.points); c.strokeStyle = 'rgba(70,210,255,0.75)'; c.lineWidth = T * 1.0; c.stroke();
-        tr(p.points); c.strokeStyle = '#2c3a50'; c.lineWidth = T * 0.88; c.stroke();
-        tr(p.points); c.strokeStyle = '#33445e'; c.lineWidth = T * 0.5; c.stroke();
-      }
+      c.lineCap = 'square'; c.lineJoin = 'miter';
+      const tr = (pts) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x * T, y * T) : c.moveTo(x * T, y * T))); };
+      // 一層一層畫：所有路的外框 → 所有路面 → 所有中線，兩條路重疊的地方才不會被另一條的外框切開
+      for (const p of TD.paths) { tr(p.points); c.strokeStyle = 'rgba(70,210,255,0.75)'; c.lineWidth = T * 1.0; c.stroke(); }
+      for (const p of TD.paths) { tr(p.points); c.strokeStyle = '#2c3a50'; c.lineWidth = T * 0.88; c.stroke(); }
+      for (const p of TD.paths) { tr(p.points); c.strokeStyle = '#33445e'; c.lineWidth = T * 0.5; c.stroke(); }
       for (const p of TD.paths) {
         c.beginPath(); p.points.forEach(([x, y], i) => (i ? c.lineTo(x * T, y * T) : c.moveTo(x * T, y * T)));
         c.setLineDash([8, 10]); c.strokeStyle = 'rgba(255,255,255,0.08)'; c.lineWidth = 2; c.stroke(); c.setLineDash([]);
@@ -73,7 +72,8 @@
       // 左方的人類城市防線
       const gg = c.createLinearGradient(0, 0, T * 0.8, 0);
       gg.addColorStop(0, 'rgba(255,60,90,0.45)'); gg.addColorStop(1, 'rgba(255,60,90,0)');
-      c.fillStyle = gg; c.fillRect(0, 8.8 * T, T * 0.8, T * 1.4);
+      const exitY = TD.PATHS[0][TD.PATHS[0].length - 1][1];
+      c.fillStyle = gg; c.fillRect(0, (exitY - 0.7) * T, T * 0.8, T * 1.4);
       return cv;
     }
 

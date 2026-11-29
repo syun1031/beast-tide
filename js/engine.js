@@ -49,6 +49,11 @@
         }
       if (near) grid[r][c] = 'pad';
     }
+  (TD.EXTRA_PADS || []).forEach(([c1, r1, c2, r2]) => {
+    for (let r = r1; r <= r2; r++)
+      for (let c = c1; c <= c2; c++)
+        if (r >= 0 && r < TD.ROWS && c >= 0 && c < TD.COLS && grid[r][c] !== 'path') grid[r][c] = 'pad';
+  });
   TD.grid = grid;
 
   // ── 遊戲 ──
