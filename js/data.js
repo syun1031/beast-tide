@@ -203,14 +203,14 @@
     },
     hexvolt: {
       id: 'hexvolt', name: '蝕電巫獸', en: 'Hexvolt', rank: 'elite', intro: 30, air: false,
-      hp: 22000, speed: 0.4, armor: 0.3, bounty: 500, size: 0.6, color: '#b44dff',
+      hp: 25000, speed: 0.4, armor: 0.3, bounty: 500, size: 0.6, color: '#b44dff',
       feature: '【能力：電磁干擾】每 7 秒釋放 EMP，讓周圍 2.8 格的防禦設施停擺 3 秒（不會摧毀設施）。',
       counter: '射程長的設施（飛彈、衛星炮）能在 EMP 範圍外攻擊它；設施不要全擠在同一段。',
       ability: 'emp',
     },
     voiddragon: {
       id: 'voiddragon', name: '虛空龍王', en: 'Void Dragon', rank: 'elite', intro: 50, air: true,
-      hp: 36000, speed: 0.42, armor: 0.3, bounty: 1000, size: 0.7, color: '#7b3cff',
+      hp: 42000, speed: 0.42, armor: 0.3, bounty: 1000, size: 0.7, color: '#7b3cff',
       feature: '【能力1：相位潛行】每 9 秒進入虛空 2 秒無法被攻擊。【能力2：龍威咆哮】每 12 秒讓全場怪獸回復 15% 血量。【注意】牠一旦突破防線，不管剩幾條命都直接失敗。',
       counter: '最終頭目，必須擊殺才算勝利。需要大量對空火力，稜鏡雷射與衛星炮升滿 5 級是關鍵；牠潛入虛空時打不到，要趁牠現身時集火。',
       ability: 'void',
@@ -227,7 +227,7 @@
   TD.DIFFICULTY = {
     easy: { id: 'easy', name: '簡單', hp: 0.9, money: 260, desc: '怪獸血量 90%，起始資金 $260' },
     normal: { id: 'normal', name: '普通', hp: 1.2, money: 200, desc: '怪獸血量 120%，起始資金 $200' },
-    hard: { id: 'hard', name: '困難', hp: 1.75, money: 160, desc: '怪獸血量 175%，起始資金 $160' },
+    hard: { id: 'hard', name: '困難', hp: 1.6, money: 160, desc: '怪獸血量 160%，起始資金 $160' },
   };
 
   TD.MINIONS = ['scuttler', 'dasher', 'rockback', 'splitter', 'regen', 'burrower', 'gloomwing'];
