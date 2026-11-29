@@ -19,6 +19,8 @@ for (const f of ['data', 'engine']) document.write(`<script src="../js/${f}.js?v
 const TD = window.TD;
 const q = new URLSearchParams(location.search);
 // 調整用參數：?tier=1,2.5,...（覆寫血量倍率）&emul=2（第 51 波後菁英怪血量倍率）
+// &hp=1.5：覆寫所選難度的怪獸血量倍率
+if (q.get('hp')) TD.DIFFICULTY[q.get('diff') || 'normal'].hp = +q.get('hp');
 if (q.get('tier')) TD.HP_TIER = q.get('tier').split(',').map(Number);
 if (q.get('emul')) for (const w in TD.ELITE_WAVES) if (+w > 50) TD.ELITE_WAVES[w].elites.forEach((e) => (e[1] *= +q.get('emul')));
 
