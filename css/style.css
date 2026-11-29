@@ -129,6 +129,14 @@ table.st .up { color: #6aff9a; }
 .cx .views .lbl2 { font-size: 10px; color: var(--dim); text-align: center; }
 .cx .body { flex: 1; min-width: 0; }
 .cx .body b.n { font-size: 15px; }
+.cx:has(.demo) { flex-wrap: wrap; }
+.cx .demo { flex: 1 1 100%; display: flex; flex-direction: column; gap: 5px; }
+.cx .demo canvas { width: 100%; aspect-ratio: 480 / 210; border-radius: 6px; border: 1px solid var(--line); cursor: pointer; background: #0a1220; }
+.demo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11.5px; }
+.demo-row span { color: var(--dim); margin-right: 2px; }
+.demo-row button { font: inherit; font-size: 11.5px; padding: 2px 7px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--dim); cursor: pointer; }
+.demo-row button:hover { color: #fff; border-color: var(--c); }
+.demo-row button.on { color: #fff; border-color: var(--c); background: color-mix(in srgb, var(--c) 22%, var(--panel)); }
 
 .diff-pick { display: flex; gap: 8px; margin: 12px 0 4px; }
 .diff-pick button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; }

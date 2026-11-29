@@ -6,6 +6,28 @@
   const TAU = Math.PI * 2;
   const rand = (a, b) => a + Math.random() * (b - a);
 
+  // ── 攻擊特效風格：每種設施 3 選 1（第 1 個是原本的樣子），設定記在瀏覽器裡 ──
+  // 只有第 1 種風格會讓畫面震動，另外兩種都不震動
+  const FX_NAMES = {
+    cannon: ['經典火光', '穿甲曳光', '硝煙砲擊'],
+    tesla: ['藍色電弧', '紫電分岔', '光束鏈結'],
+    cryo: ['冰晶彈', '雪花飄散', '冰錐'],
+    missile: ['白煙尾跡', '烈焰尾跡', '能量飛彈'],
+    prism: ['粉紅雷射', '彩虹光譜', '脈衝光束'],
+    gravity: ['紫色脈衝', '重力波紋', '暗物質'],
+    orbital: ['光柱＋震動', '柔光光柱', '雷射掃描'],
+    ripper: ['綠色裂解線', '虛空裂縫', '量子粒子'],
+    plasma: ['紅色奔流', '藍白電漿', '螺旋奔流'],
+  };
+  let fxSet = {};
+  try { fxSet = JSON.parse(localStorage.getItem('bt-fx') || '{}') || {}; } catch (e) { fxSet = {}; }
+  TD.FX = {
+    NAMES: FX_NAMES,
+    get: (type) => (fxSet[type] >= 0 && fxSet[type] <= 2 ? fxSet[type] : 0),
+    set(type, i) { fxSet[type] = i; try { localStorage.setItem('bt-fx', JSON.stringify(fxSet)); } catch (e) { /* 存不了就算了 */ } },
+  };
+  const S = TD.FX.get;
+
   class Renderer {
     constructor(canvas) {
       this.cv = canvas;
@@ -80,6 +102,8 @@
     /* ---------- 事件 → 特效 ---------- */
     handle(ev, game) {
       const P = (x) => x * T;
+      // 設施造成的震動：只有選第 1 種風格時才震
+      const shake = (v, type) => { if (S(type) === 0) this.shake = Math.max(this.shake, v); };
       switch (ev.type) {
         case 'kill': {
           this.texts.push({ x: P(ev.x), y: P(ev.y) - 10, text: '+$' + ev.bounty, t: 0, max: 1.1, color: '#ffe35a', size: TD.MONSTERS[ev.mtype].rank === 'minion' ? 14 : 20 });
@@ -91,69 +115,153 @@
           break;
         }
         case 'explode': {
-          const r = P(ev.r);
+          const r = P(ev.r), x = P(ev.x), y = P(ev.y);
           if (ev.kind === 'frost') {
-            this.ring(P(ev.x), P(ev.y), 2, r, 0.3, '#bff4ff', 2);
-            for (let i = 0; i < 6; i++) this.parts.push({ x: P(ev.x), y: P(ev.y), vx: rand(-60, 60), vy: rand(-60, 60), t: 0, max: 0.4, color: '#e8fdff', size: 2 });
-          } else if (ev.kind === 'nuke') {
-            this.flash(P(ev.x), P(ev.y), r * 1.4, 'rgba(255,255,200,0.95)', 0.45);
-            this.ring(P(ev.x), P(ev.y), 6, r * 1.3, 0.6, '#7dff6a', 5);
-            this.ring(P(ev.x), P(ev.y), 6, r, 0.5, '#ffffff', 3);
-            for (let i = 0; i < 30; i++) this.parts.push({ x: P(ev.x), y: P(ev.y), vx: rand(-200, 200), vy: rand(-200, 200), t: 0, max: rand(0.4, 0.8), color: i % 2 ? '#ffb040' : '#7dff6a', size: 3 });
-            this.shake = Math.max(this.shake, 8);
-          } else if (ev.kind === 'bomblet') {
-            this.flash(P(ev.x), P(ev.y), r, '#ffb060', 0.12);
-            this.ring(P(ev.x), P(ev.y), 3, r * 0.8, 0.2, '#ffcf80', 2);
-          } else if (ev.kind === 'missile') {
-            this.flash(P(ev.x), P(ev.y), 16, '#ffdf80', 0.15);
-            for (let i = 0; i < 6; i++) this.parts.push({ x: P(ev.x), y: P(ev.y), vx: rand(-80, 80), vy: rand(-80, 80), t: 0, max: 0.3, color: '#ff9a40', size: 2.5 });
+            const s = S('cryo');
+            if (s === 1) {
+              this.flash(x, y, r, 'rgba(240,250,255,0.6)', 0.25);
+              for (let i = 0; i < 10; i++) this.parts.push({ x, y, vx: rand(-40, 40), vy: rand(-40, 40), t: 0, max: rand(0.4, 0.7), color: '#ffffff', size: rand(1.5, 3) });
+            } else if (s === 2) {
+              this.ring(x, y, 2, r * 0.8, 0.25, '#7fd8ff', 2);
+              for (let i = 0; i < 7; i++) { const a = rand(0, TAU), v = rand(60, 120); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, max: 0.35, color: '#bff4ff', size: 3, shard: true, ang: a }); }
+            } else {
+              this.ring(x, y, 2, r, 0.3, '#bff4ff', 2);
+              for (let i = 0; i < 6; i++) this.parts.push({ x, y, vx: rand(-60, 60), vy: rand(-60, 60), t: 0, max: 0.4, color: '#e8fdff', size: 2 });
+            }
+          } else if (ev.kind === 'nuke' || ev.kind === 'missile') {
+            const s = S('missile');
+            // [閃光, 外環, 碎片1, 小閃光, 碎片2]
+            const pal = [
+              ['rgba(255,255,200,0.95)', '#7dff6a', '#ffb040', '#ffdf80', '#ff9a40'],
+              ['rgba(255,190,110,0.95)', '#ff6a2a', '#ffd040', '#ffb060', '#ff5a1f'],
+              ['rgba(200,250,255,0.95)', '#4ff0ff', '#ffffff', '#9ef6ff', '#4fc3ff'],
+            ][s];
+            if (ev.kind === 'nuke') {
+              this.flash(x, y, r * 1.4, pal[0], 0.45);
+              this.ring(x, y, 6, r * 1.3, 0.6, pal[1], 5);
+              this.ring(x, y, 6, r, 0.5, '#ffffff', 3);
+              for (let i = 0; i < 30; i++) this.parts.push({ x, y, vx: rand(-200, 200), vy: rand(-200, 200), t: 0, max: rand(0.4, 0.8), color: i % 2 ? pal[2] : pal[1], size: 3 });
+              if (s === 1) for (let i = 0; i < 8; i++) this.parts.push({ x: x + rand(-10, 10), y: y + rand(-10, 10), vx: rand(-30, 30), vy: rand(-30, 30), t: 0, max: rand(0.8, 1.2), color: 'rgba(120,110,110,0.5)', size: rand(10, 16), smoke: true });
+              shake(8, 'missile');
+            } else {
+              this.flash(x, y, s === 1 ? 22 : 16, pal[3], 0.15);
+              if (s === 2) this.ring(x, y, 2, 16, 0.25, '#9ef6ff', 2);
+              if (s === 1) for (let i = 0; i < 2; i++) this.parts.push({ x, y, vx: rand(-20, 20), vy: rand(-20, 20), t: 0, max: 0.6, color: 'rgba(120,110,110,0.45)', size: rand(5, 8), smoke: true });
+              for (let i = 0; i < 6; i++) this.parts.push({ x, y, vx: rand(-80, 80), vy: rand(-80, 80), t: 0, max: 0.3, color: pal[4], size: 2.5 });
+            }
           } else {
-            const heavy = ev.kind === 'heavy';
-            this.flash(P(ev.x), P(ev.y), r * 1.1, heavy ? '#fff0b0' : '#ffb060', heavy ? 0.25 : 0.15);
-            this.ring(P(ev.x), P(ev.y), 4, r, heavy ? 0.45 : 0.25, heavy ? '#ffffff' : '#ffb060', heavy ? 4 : 2);
-            if (heavy) { this.ring(P(ev.x), P(ev.y), 4, r * 1.6, 0.6, '#ff9f43', 2); this.shake = Math.max(this.shake, 4); }
-            for (let i = 0; i < (heavy ? 18 : 8); i++) this.parts.push({ x: P(ev.x), y: P(ev.y), vx: rand(-120, 120), vy: rand(-120, 120), t: 0, max: rand(0.2, 0.45), color: i % 2 ? '#ff9f43' : '#555', size: rand(2, 4) });
+            // 重砲塔：一般砲彈 shell、震盪重砲 heavy、集束子炸彈 bomblet
+            const s = S('cannon'), heavy = ev.kind === 'heavy', bomb = ev.kind === 'bomblet';
+            if (s === 1) {
+              // 穿甲曳光：亮白火花往外噴
+              this.flash(x, y, r * (heavy ? 0.9 : 0.6), '#fff6d0', 0.08);
+              this.ring(x, y, 2, r * (heavy ? 1 : 0.6), 0.18, '#fff3b0', heavy ? 3 : 1.5);
+              for (let i = 0; i < (heavy ? 16 : bomb ? 4 : 7); i++) { const a = rand(0, TAU), v = rand(150, 300); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, max: rand(0.12, 0.25), color: i % 2 ? '#ffffff' : '#ffe066', size: 2, streak: true }); }
+            } else if (s === 2) {
+              // 硝煙砲擊：一團慢慢散開的灰煙
+              this.flash(x, y, r * 0.7, '#ff9040', 0.12);
+              for (let i = 0; i < (heavy ? 14 : bomb ? 4 : 7); i++) this.parts.push({ x: x + rand(-6, 6), y: y + rand(-6, 6), vx: rand(-30, 30), vy: rand(-30, 30), t: 0, max: rand(0.6, 1.1), color: 'rgba(150,150,160,0.55)', size: rand(6, 11) * (heavy ? 1.4 : 1), smoke: true });
+              if (heavy) this.ring(x, y, 4, r * 1.2, 0.5, 'rgba(200,200,210,0.6)', 3);
+            } else if (bomb) {
+              this.flash(x, y, r, '#ffb060', 0.12);
+              this.ring(x, y, 3, r * 0.8, 0.2, '#ffcf80', 2);
+            } else {
+              this.flash(x, y, r * 1.1, heavy ? '#fff0b0' : '#ffb060', heavy ? 0.25 : 0.15);
+              this.ring(x, y, 4, r, heavy ? 0.45 : 0.25, heavy ? '#ffffff' : '#ffb060', heavy ? 4 : 2);
+              if (heavy) { this.ring(x, y, 4, r * 1.6, 0.6, '#ff9f43', 2); shake(4, 'cannon'); }
+              for (let i = 0; i < (heavy ? 18 : 8); i++) this.parts.push({ x, y, vx: rand(-120, 120), vy: rand(-120, 120), t: 0, max: rand(0.2, 0.45), color: i % 2 ? '#ff9f43' : '#555', size: rand(2, 4) });
+            }
           }
           break;
         }
-        case 'chain': this.bolts.push({ pts: ev.pts.map((p) => ({ x: P(p.x), y: P(p.y) })), t: 0, max: ev.lv5 ? 0.22 : 0.14, lv5: ev.lv5 }); break;
-        case 'zap': this.ring(P(ev.x), P(ev.y), 4, 18, 0.3, '#ffffff', 2); break;
+        case 'chain': {
+          const s = S('tesla'), pts = ev.pts.map((p) => ({ x: P(p.x), y: P(p.y) }));
+          if (s === 1) this.bolts.push({ pts, t: 0, max: ev.lv5 ? 0.26 : 0.18, lv5: ev.lv5, color: '#c77dff', fork: true });
+          else if (s === 2) {
+            this.bolts.push({ pts, t: 0, max: ev.lv5 ? 0.2 : 0.14, lv5: ev.lv5, color: '#7dfcff', straight: true });
+            for (const p of pts.slice(1)) this.ring(p.x, p.y, 2, 10, 0.2, '#d0ffff', 2);
+          } else this.bolts.push({ pts, t: 0, max: ev.lv5 ? 0.22 : 0.14, lv5: ev.lv5 });
+          break;
+        }
+        case 'zap': this.ring(P(ev.x), P(ev.y), 4, 18, 0.3, ['#ffffff', '#e0b8ff', '#d0ffff'][S('tesla')], 2); break;
         case 'frostNova': {
-          const x = P(ev.x), y = P(ev.y), r = P(ev.r);
-          this.ring(x, y, 5, r, 0.6, '#e8fdff', 5);
-          this.ring(x, y, 5, r * 0.75, 0.5, '#9ef0ff', 3);
-          this.flash(x, y, r, 'rgba(180,240,255,0.5)', 0.4);
-          for (let i = 0; i < 28; i++) {
-            const a = (i / 28) * TAU;
-            this.parts.push({ x, y, vx: Math.cos(a) * r * 2.2, vy: Math.sin(a) * r * 2.2, t: 0, max: 0.45, color: '#e8fdff', size: 3, shard: true, ang: a });
+          const x = P(ev.x), y = P(ev.y), r = P(ev.r), s = S('cryo');
+          if (s === 1) {
+            // 雪花飄散：一大片慢慢散開的雪
+            this.flash(x, y, r, 'rgba(255,255,255,0.55)', 0.5);
+            this.ring(x, y, 5, r, 0.7, '#ffffff', 2);
+            for (let i = 0; i < 40; i++) { const a = rand(0, TAU), v = rand(30, r * 1.4); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, max: rand(0.6, 1.0), color: '#ffffff', size: rand(2, 3.5) }); }
+          } else if (s === 2) {
+            // 冰錐：一圈冰錐往外刺
+            this.ring(x, y, 5, r, 0.45, '#7fd8ff', 3);
+            for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; this.parts.push({ x, y, vx: Math.cos(a) * r * 1.6, vy: Math.sin(a) * r * 1.6, t: 0, max: 0.5, color: '#bff4ff', size: 5, shard: true, ang: a, big: true }); }
+          } else {
+            this.ring(x, y, 5, r, 0.6, '#e8fdff', 5);
+            this.ring(x, y, 5, r * 0.75, 0.5, '#9ef0ff', 3);
+            this.flash(x, y, r, 'rgba(180,240,255,0.5)', 0.4);
+            for (let i = 0; i < 28; i++) {
+              const a = (i / 28) * TAU;
+              this.parts.push({ x, y, vx: Math.cos(a) * r * 2.2, vy: Math.sin(a) * r * 2.2, t: 0, max: 0.45, color: '#e8fdff', size: 3, shard: true, ang: a });
+            }
           }
           break;
         }
-        case 'pulse': this.ring(P(ev.x), P(ev.y), P(ev.r), 6, 0.4, '#9b5cff', 2); break;
+        case 'pulse': {
+          const x = P(ev.x), y = P(ev.y), R = P(ev.r), s = S('gravity');
+          if (s === 1) {
+            // 重力波紋：三道往內收的細環
+            this.ring(x, y, R, 6, 0.4, '#c9a8ff', 1.5);
+            this.ring(x, y, R * 0.75, 4, 0.5, '#9b5cff', 1.5);
+            this.ring(x, y, R * 0.5, 2, 0.6, '#e0d0ff', 1);
+          } else if (s === 2) {
+            // 暗物質：一片暗紫色往中心吸
+            this.flash(x, y, R, 'rgba(40,0,70,0.6)', 0.4);
+            for (let i = 0; i < 8; i++) { const a = rand(0, TAU); this.parts.push({ x: x + Math.cos(a) * R, y: y + Math.sin(a) * R, tx: x, ty: y, t: 0, max: 0.4, color: '#7b3cff', size: 2.5, suck: true }); }
+          } else this.ring(x, y, R, 6, 0.4, '#9b5cff', 2);
+          break;
+        }
         case 'singularity': {
-          const x = P(ev.x), y = P(ev.y), r = P(ev.r);
-          this.columns.push({ kind: 'hole', x, y, r, t: 0, max: 1.1 });
+          const x = P(ev.x), y = P(ev.y), r = P(ev.r), s = S('gravity');
+          const col = [['#7b3cff', '#c9a8ff'], ['#4fc3ff', '#c8f0ff'], ['#ff4fd8', '#3a0040']][s];
+          this.columns.push({ kind: 'hole', x, y, r, t: 0, max: 1.1, color: s ? col[0] : null, color2: s ? col[1] : null });
           for (let i = 0; i < 30; i++) {
             const a = rand(0, TAU), d = rand(r * 0.6, r * 1.1);
-            this.parts.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, tx: x, ty: y, t: 0, max: rand(0.5, 0.9), color: i % 2 ? '#c9a8ff' : '#7b3cff', size: 2.5, suck: true });
+            this.parts.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, tx: x, ty: y, t: 0, max: rand(0.5, 0.9), color: i % 2 ? col[1] : col[0], size: 2.5, suck: true });
           }
-          this.shake = Math.max(this.shake, 5);
+          shake(5, 'gravity');
           break;
         }
-        case 'orbitalMark': this.columns.push({ kind: 'mark', x: P(ev.x), y: P(ev.y), t: 0, max: 0.45, follow: null }); break;
+        case 'orbitalMark': this.columns.push({ kind: 'mark', x: P(ev.x), y: P(ev.y), t: 0, max: 0.45, color: S('orbital') === 2 ? '#5af0ff' : null }); break;
         case 'orbital': {
-          const x = P(ev.x), y = P(ev.y);
-          this.columns.push({ kind: 'beam', x, y, t: 0, max: ev.lv5 ? 0.5 : 0.35, lv5: ev.lv5 });
-          this.flash(x, y, P(ev.r) * 1.5, ev.lv5 ? '#fff6c0' : '#ffe680', 0.3);
-          this.ring(x, y, 5, P(ev.r) * 1.6, 0.4, '#ffd84f', 3);
-          this.shake = Math.max(this.shake, ev.lv5 ? 7 : 4);
-          for (let i = 0; i < 14; i++) this.parts.push({ x, y, vx: rand(-150, 150), vy: rand(-150, 150), t: 0, max: 0.5, color: '#ffe680', size: 3 });
+          const x = P(ev.x), y = P(ev.y), s = S('orbital');
+          if (s === 1) {
+            // 柔光光柱：同樣的光柱，但比較細、比較柔，而且不震動
+            this.columns.push({ kind: 'beam', x, y, t: 0, max: ev.lv5 ? 0.6 : 0.45, w0: ev.lv5 ? 15 : 10, color: '#fff1b8' });
+            this.flash(x, y, P(ev.r) * 1.1, 'rgba(255,240,180,0.55)', 0.35);
+            this.ring(x, y, 5, P(ev.r) * 1.2, 0.5, '#ffe9a0', 2);
+            for (let i = 0; i < 8; i++) this.parts.push({ x, y, vx: rand(-50, 50), vy: rand(-90, -20), t: 0, max: 0.7, color: '#fff1b8', size: 2.5 });
+          } else if (s === 2) {
+            // 雷射掃描：一道細細的藍色雷射，地面畫出十字準星
+            this.columns.push({ kind: 'laser', x, y, r: P(ev.r), t: 0, max: ev.lv5 ? 0.45 : 0.32, lv5: ev.lv5 });
+            this.ring(x, y, 4, P(ev.r) * 1.3, 0.35, '#5af0ff', 2);
+            for (let i = 0; i < 10; i++) { const a = rand(0, TAU), v = rand(80, 160); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, max: 0.3, color: '#bffaff', size: 2, streak: true }); }
+          } else {
+            this.columns.push({ kind: 'beam', x, y, t: 0, max: ev.lv5 ? 0.5 : 0.35, lv5: ev.lv5 });
+            this.flash(x, y, P(ev.r) * 1.5, ev.lv5 ? '#fff6c0' : '#ffe680', 0.3);
+            this.ring(x, y, 5, P(ev.r) * 1.6, 0.4, '#ffd84f', 3);
+            shake(ev.lv5 ? 7 : 4, 'orbital');
+            for (let i = 0; i < 14; i++) this.parts.push({ x, y, vx: rand(-150, 150), vy: rand(-150, 150), t: 0, max: 0.5, color: '#ffe680', size: 3 });
+          }
           break;
         }
         case 'fire':
           if (ev.kind === 'cannon') {
-            const x = P(ev.x) + Math.cos(ev.ang) * T * 0.42, y = P(ev.y) + Math.sin(ev.ang) * T * 0.42;
-            this.flash(x, y, ev.heavy ? 14 : 8, '#ffd080', 0.08);
+            const x = P(ev.x) + Math.cos(ev.ang) * T * 0.42, y = P(ev.y) + Math.sin(ev.ang) * T * 0.42, s = S('cannon');
+            if (s === 1) this.flash(x, y, ev.heavy ? 10 : 6, '#ffffff', 0.06);
+            else {
+              this.flash(x, y, ev.heavy ? 14 : 8, '#ffd080', 0.08);
+              if (s === 2) for (let i = 0; i < (ev.heavy ? 4 : 2); i++) this.parts.push({ x, y, vx: Math.cos(ev.ang) * 30 + rand(-15, 15), vy: Math.sin(ev.ang) * 30 + rand(-15, 15), t: 0, max: 0.6, color: 'rgba(170,170,180,0.45)', size: rand(4, 6), smoke: true });
+            }
           }
           break;
         case 'shieldPulse': {
@@ -223,34 +331,55 @@
           this.shake = Math.max(this.shake, 7);
           break;
         }
-        case 'thunder':
+        case 'thunder': {
+          const s = S('tesla'), col = ['#bfe8ff', '#d8a8ff', '#7dfcff'][s];
           for (const p of ev.pts) {
             const x = P(p.x), y = P(p.y);
-            this.bolts.push({ pts: [{ x: x + rand(-20, 20), y: 0 }, { x: x + rand(-15, 15), y: y * 0.5 }, { x, y }], t: 0, max: 0.3, color: '#bfe8ff', lv5: true });
-            this.flash(x, y, 26, 'rgba(220,245,255,0.9)', 0.2);
+            this.bolts.push({ pts: [{ x: x + rand(-20, 20), y: 0 }, { x: x + rand(-15, 15), y: y * 0.5 }, { x, y }], t: 0, max: 0.3, color: col, lv5: true, fork: s === 1, straight: s === 2 });
+            this.flash(x, y, 26, s === 1 ? 'rgba(230,200,255,0.9)' : 'rgba(220,245,255,0.9)', 0.2);
           }
-          this.shake = Math.max(this.shake, 4);
+          shake(4, 'tesla');
           break;
-        case 'rip':
-          this.bolts.push({ pts: [{ x: P(ev.x), y: P(ev.y) }, { x: P(ev.tx), y: P(ev.ty) }], t: 0, max: 0.12, color: '#2fffc0' });
-          this.ring(P(ev.tx), P(ev.ty), 3, 14, 0.25, ev.lv5 ? '#ffffff' : '#2fffc0', 2);
+        }
+        case 'rip': {
+          const s = S('ripper'), x = P(ev.x), y = P(ev.y), tx = P(ev.tx), ty = P(ev.ty);
+          if (s === 1) {
+            this.bolts.push({ pts: [{ x, y }, { x: tx, y: ty }], t: 0, max: 0.16, color: '#b06bff', fork: true });
+            this.ring(tx, ty, 3, 14, 0.25, ev.lv5 ? '#ffffff' : '#b06bff', 2);
+          } else if (s === 2) {
+            // 量子粒子：一串小光點飛向目標
+            for (let i = 0; i < 7; i++) { const k = i / 7; this.parts.push({ x: x + (tx - x) * k * 0.5 + rand(-4, 4), y: y + (ty - y) * k * 0.5 + rand(-4, 4), tx, ty, t: 0, max: 0.22, color: i % 2 ? '#ffffff' : '#2fffc0', size: 2.5, suck: true, fast: true }); }
+            this.ring(tx, ty, 10, 2, 0.2, ev.lv5 ? '#ffffff' : '#2fffc0', 1.5);
+          } else {
+            this.bolts.push({ pts: [{ x, y }, { x: tx, y: ty }], t: 0, max: 0.12, color: '#2fffc0' });
+            this.ring(tx, ty, 3, 14, 0.25, ev.lv5 ? '#ffffff' : '#2fffc0', 2);
+          }
           break;
+        }
         case 'rift': {
-          const x = P(ev.x), y = P(ev.y);
-          this.ring(x, y, 6, P(ev.r), 0.5, '#2fffc0', 4);
-          for (const p of ev.pts) this.columns.push({ kind: 'rift', x: P(p.x), y: P(p.y), t: 0, max: 0.5 });
+          const x = P(ev.x), y = P(ev.y), s = S('ripper'), col = ['#2fffc0', '#b06bff', '#2fffc0'][s];
+          this.ring(x, y, 6, P(ev.r), 0.5, col, s === 2 ? 2 : 4);
+          for (const p of ev.pts) {
+            if (s === 2) {
+              const px = P(p.x), py = P(p.y);
+              this.ring(px, py, 22, 2, 0.4, '#e8fff8', 2);
+              for (let i = 0; i < 8; i++) { const a = rand(0, TAU); this.parts.push({ x: px + Math.cos(a) * 24, y: py + Math.sin(a) * 24, tx: px, ty: py, t: 0, max: 0.4, color: '#2fffc0', size: 2.5, suck: true }); }
+            } else this.columns.push({ kind: 'rift', x: P(p.x), y: P(p.y), t: 0, max: 0.5, color: col });
+          }
           break;
         }
         case 'lance':
-          this.columns.push({ kind: 'lance', x: P(ev.x), y: P(ev.y), ex: P(ev.ex), ey: P(ev.ey), t: 0, max: ev.lv5 ? 0.3 : 0.22, lv5: ev.lv5 });
+          this.columns.push({ kind: 'lance', x: P(ev.x), y: P(ev.y), ex: P(ev.ex), ey: P(ev.ey), t: 0, max: ev.lv5 ? 0.3 : 0.22, lv5: ev.lv5, style: S('plasma') });
           break;
         case 'supernova': {
-          const x = P(ev.x), y = P(ev.y), r = P(ev.r);
-          this.flash(x, y, r * 1.2, 'rgba(255,140,120,0.9)', 0.5);
+          const x = P(ev.x), y = P(ev.y), r = P(ev.r), s = S('plasma');
+          const pal = [['rgba(255,140,120,0.9)', '#ff5050', '#ffe0c0'], ['rgba(150,210,255,0.9)', '#5ab8ff', '#e0f4ff'], ['rgba(255,170,110,0.9)', '#ff7a30', '#fff0c0']][s];
+          this.flash(x, y, r * 1.2, pal[0], 0.5);
           this.ring(x, y, 8, r, 0.6, '#ffffff', 6);
-          this.ring(x, y, 8, r * 1.2, 0.8, '#ff5050', 3);
-          for (let i = 0; i < 40; i++) { const a = rand(0, TAU), v = rand(100, 260); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, max: rand(0.4, 0.8), color: i % 3 ? '#ff5050' : '#ffe0c0', size: 3 }); }
-          this.shake = Math.max(this.shake, 9);
+          this.ring(x, y, 8, r * 1.2, 0.8, pal[1], 3);
+          if (s === 2) this.ring(x, y, r * 1.2, 8, 0.7, pal[2], 2);
+          for (let i = 0; i < 40; i++) { const a = rand(0, TAU), v = rand(100, 260); this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, max: rand(0.4, 0.8), color: i % 3 ? pal[1] : pal[2], size: 3 }); }
+          shake(9, 'plasma');
           break;
         }
         case 'leak':
@@ -434,7 +563,20 @@
         rrect(c, -T * 0.46 * k, -T * 0.46 * k, T * 0.92 * k, T * 0.92 * k, 6, null, '#ff3d6e', 2);
       }
       if (ui.selected === t) rrect(c, -T * 0.48, -T * 0.48, T * 0.96, T * 0.96, 6, null, '#ffffff', 2);
+      this.drawLevel(c, t.level, t.def.color);
       c.restore();
+    }
+    // 等級：數字直接寫在設施左下角（1~4 白字、5~9 金字、10 發光）
+    drawLevel(c, lv, color) {
+      const txt = String(lv);
+      c.font = 'bold 12px "Segoe UI", Arial, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      const w = c.measureText(txt).width + 6, h = 14, x = -T * 0.48, y = T * 0.48 - h;
+      const fg = lv >= 10 ? '#ffffff' : lv >= 5 ? '#ffd84f' : '#e8f0ff';
+      const border = lv >= 10 ? '#ffd84f' : lv >= 5 ? '#ffd84f99' : color + 'aa';
+      if (lv >= 10) glow(c, '#ffd84f', 8);
+      rrect(c, x, y, w, h, 3, lv >= 10 ? 'rgba(90,60,0,0.9)' : 'rgba(0,0,0,0.78)', border, 1);
+      noGlow(c);
+      c.fillStyle = fg; c.fillText(txt, x + 3, y + h - 3);
     }
 
     drawMonster(c, m) {
@@ -493,6 +635,7 @@
     }
 
     drawBeams(c, game) {
+      const s = S('prism');
       for (const t of game.towers) {
         if (t.type !== 'prism' || !t.beam.length) continue;
         const sx = t.x * T, sy = t.y * T;
@@ -500,11 +643,29 @@
           const m = game.monsters.find((o) => o.id === id);
           if (!m) return;
           const w = (i === 0 ? 3 : 2) * (t.beamMult || 1);
+          const ex = m.x * T, ey = m.y * T;
           c.save();
-          glow(c, '#ff4fd8', 16);
-          line(c, sx, sy, m.x * T, m.y * T, 'rgba(255,79,216,0.55)', w * 2.2);
-          line(c, sx, sy, m.x * T, m.y * T, '#ffe0fa', w * 0.7);
-          circ(c, m.x * T, m.y * T, 4 + w, 'rgba(255,200,245,0.7)');
+          if (s === 1) {
+            // 彩虹光譜：顏色會一直變
+            const hue = (this.t * 160 + i * 70) % 360;
+            glow(c, `hsl(${hue},100%,60%)`, 16);
+            line(c, sx, sy, ex, ey, `hsla(${hue},100%,60%,0.6)`, w * 2.2);
+            line(c, sx, sy, ex, ey, '#ffffff', w * 0.6);
+            circ(c, ex, ey, 4 + w, `hsla(${(hue + 40) % 360},100%,75%,0.75)`);
+          } else if (s === 2) {
+            // 脈衝光束：一段一段往前送的能量
+            glow(c, '#ff4fd8', 12);
+            line(c, sx, sy, ex, ey, 'rgba(255,79,216,0.25)', w * 1.6);
+            c.setLineDash([10, 8]); c.lineDashOffset = -this.t * 120;
+            line(c, sx, sy, ex, ey, '#ffc0f2', w * (1 + 0.3 * Math.sin(this.t * 20)));
+            c.setLineDash([]);
+            circ(c, ex, ey, (4 + w) * (0.8 + 0.3 * Math.sin(this.t * 20)), 'rgba(255,200,245,0.7)');
+          } else {
+            glow(c, '#ff4fd8', 16);
+            line(c, sx, sy, ex, ey, 'rgba(255,79,216,0.55)', w * 2.2);
+            line(c, sx, sy, ex, ey, '#ffe0fa', w * 0.7);
+            circ(c, ex, ey, 4 + w, 'rgba(255,200,245,0.7)');
+          }
           noGlow(c);
           c.restore();
         });
@@ -514,39 +675,87 @@
     drawProjectiles(c, game) {
       for (const p of game.projectiles) {
         const x = p.x * T, y = p.y * T;
+        // 砲彈、冰彈的飛行方向（朝目標）
+        const aim = () => { const tx = p.target && p.target.hp > 0 ? p.target.x : p.tx, ty = p.target && p.target.hp > 0 ? p.target.y : p.ty; return Math.atan2(ty - p.y, tx - p.x); };
+        const trail = (color, w) => { c.beginPath(); p.trail.forEach((q, i) => (i ? c.lineTo(q.x * T, q.y * T) : c.moveTo(q.x * T, q.y * T))); c.strokeStyle = color; c.lineWidth = w; c.stroke(); };
         switch (p.kind) {
-          case 'shell': circ(c, x, y, 3.5, '#ffd080', '#7a4a10', 1); break;
-          case 'heavy': glow(c, '#fff', 12); circ(c, x, y, 6, '#ffffff', '#ff9f43', 2); noGlow(c); break;
-          case 'frost': glow(c, '#9ef0ff', 8); poly(c, TD.Sprites.util.ngon(4, 5, this.t * 8).map(([a, b]) => [a + x, b + y]), '#e8fdff'); noGlow(c); break;
+          case 'shell': case 'heavy': {
+            const heavy = p.kind === 'heavy', s = S('cannon');
+            if (s === 1) {
+              // 曳光彈：一條亮線
+              const a = aim(), L = heavy ? 22 : 14;
+              glow(c, '#ffe9a0', 10);
+              line(c, x - Math.cos(a) * L, y - Math.sin(a) * L, x, y, 'rgba(255,240,170,0.9)', heavy ? 4 : 2);
+              circ(c, x, y, heavy ? 3 : 1.8, '#ffffff');
+              noGlow(c);
+            } else if (s === 2) {
+              circ(c, x, y, heavy ? 6 : 3.5, '#2b2b30', '#9a9aa5', 1.2);
+              if (Math.random() < 0.35) this.parts.push({ x, y, vx: rand(-8, 8), vy: rand(-8, 8), t: 0, max: 0.5, color: 'rgba(160,160,170,0.4)', size: heavy ? 5 : 3.5, smoke: true });
+            } else if (heavy) { glow(c, '#fff', 12); circ(c, x, y, 6, '#ffffff', '#ff9f43', 2); noGlow(c); }
+            else circ(c, x, y, 3.5, '#ffd080', '#7a4a10', 1);
+            break;
+          }
+          case 'frost': {
+            const s = S('cryo');
+            if (s === 1) {
+              // 雪花：六芒的雪花一邊轉一邊飛
+              c.save(); c.translate(x, y); c.rotate(this.t * 5); glow(c, '#ffffff', 8);
+              for (let i = 0; i < 3; i++) { c.rotate(Math.PI / 3); line(c, -6, 0, 6, 0, '#ffffff', 1.6); }
+              noGlow(c); c.restore();
+            } else if (s === 2) {
+              // 冰錐：細長尖刺朝目標飛
+              c.save(); c.translate(x, y); c.rotate(aim()); glow(c, '#7fd8ff', 8);
+              poly(c, [[9, 0], [-6, -3], [-3, 0], [-6, 3]], '#e8fdff', '#7fd8ff', 1);
+              noGlow(c); c.restore();
+            } else { glow(c, '#9ef0ff', 8); poly(c, TD.Sprites.util.ngon(4, 5, this.t * 8).map(([a, b]) => [a + x, b + y]), '#e8fdff'); noGlow(c); }
+            break;
+          }
           case 'missile': {
-            c.beginPath();
-            p.trail.forEach((q, i) => (i ? c.lineTo(q.x * T, q.y * T) : c.moveTo(q.x * T, q.y * T)));
-            c.strokeStyle = 'rgba(200,255,190,0.45)'; c.lineWidth = 2; c.stroke();
+            const s = S('missile');
+            if (s === 2) {
+              // 能量飛彈：一顆發光的能量球
+              trail('rgba(80,240,255,0.45)', 3);
+              glow(c, '#4ff0ff', 12); circ(c, x, y, 4, '#e0ffff'); noGlow(c);
+              break;
+            }
+            trail(s === 1 ? 'rgba(255,140,50,0.7)' : 'rgba(200,255,190,0.45)', s === 1 ? 3 : 2);
             c.save(); c.translate(x, y); c.rotate(Math.atan2(p.vy, p.vx));
             rrect(c, -5, -2, 10, 4, 1, '#e8f0e8'); poly(c, [[5, -2], [8, 0], [5, 2]], '#ff4d4d');
-            circ(c, -6, 0, 2.5, '#ffb040');
+            if (s === 1) { glow(c, '#ff6a2a', 10); circ(c, -7, 0, 3.5 + Math.random(), '#ffb040'); noGlow(c); }
+            else circ(c, -6, 0, 2.5, '#ffb040');
             c.restore();
             break;
           }
           case 'nuke': {
-            c.beginPath();
-            p.trail.forEach((q, i) => (i ? c.lineTo(q.x * T, q.y * T) : c.moveTo(q.x * T, q.y * T)));
-            c.strokeStyle = 'rgba(255,220,120,0.6)'; c.lineWidth = 4; c.stroke();
+            const s = S('missile');
+            if (s === 2) {
+              trail('rgba(80,240,255,0.6)', 5);
+              glow(c, '#4ff0ff', 18); circ(c, x, y, 8, '#e0ffff', '#4ff0ff', 2); noGlow(c);
+              break;
+            }
+            trail(s === 1 ? 'rgba(255,120,40,0.75)' : 'rgba(255,220,120,0.6)', s === 1 ? 5 : 4);
             c.save(); c.translate(x, y); c.rotate(Math.atan2(p.vy, p.vx));
-            glow(c, '#7dff6a', 14);
-            rrect(c, -8, -4, 16, 8, 3, '#e8f0e8', '#7dff6a', 1.5); poly(c, [[8, -4], [13, 0], [8, 4]], '#ffd84f');
+            glow(c, s === 1 ? '#ff6a2a' : '#7dff6a', 14);
+            rrect(c, -8, -4, 16, 8, 3, '#e8f0e8', s === 1 ? '#ff6a2a' : '#7dff6a', 1.5); poly(c, [[8, -4], [13, 0], [8, 4]], '#ffd84f');
             noGlow(c);
             c.restore();
             break;
           }
           case 'orbital': {
-            // 瞄準標記：收縮的準星
-            const k = Math.max(0, p.delay / 0.45);
-            c.save(); c.translate(x, y); c.rotate(this.t * 4);
-            c.strokeStyle = '#ffd84f'; c.lineWidth = 2;
+            // 瞄準標記：收縮的準星（雷射掃描風格是藍色方框）
+            const k = Math.max(0, p.delay / 0.45), s = S('orbital');
+            const col = s === 2 ? '#5af0ff' : s === 1 ? '#ffe9a0' : '#ffd84f';
+            c.save(); c.translate(x, y);
             const rr = 10 + k * 20;
-            c.beginPath(); c.arc(0, 0, rr, 0, TAU); c.stroke();
-            for (let i = 0; i < 4; i++) { c.rotate(TAU / 4); line(c, rr - 5, 0, rr + 6, 0, '#ffd84f', 2); }
+            if (s === 2) {
+              for (let i = 0; i < 4; i++) { c.rotate(TAU / 4); c.beginPath(); c.moveTo(rr, rr - 7); c.lineTo(rr, rr); c.lineTo(rr - 7, rr); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); }
+              line(c, -4, 0, 4, 0, col, 1); line(c, 0, -4, 0, 4, col, 1);
+            } else {
+              c.rotate(this.t * 4);
+              c.strokeStyle = col; c.lineWidth = 2;
+              c.beginPath(); c.arc(0, 0, rr, 0, TAU); c.stroke();
+              for (let i = 0; i < 4; i++) { c.rotate(TAU / 4); line(c, rr - 5, 0, rr + 6, 0, col, 2); }
+            }
             c.restore();
             break;
           }
@@ -569,7 +778,7 @@
         const k = col.t / col.max, a = 1 - k;
         if (col.kind === 'beam') {
           const color = col.color || '#ffe680';
-          const w = (col.lv5 ? 26 : 16) * (1 - k * 0.6);
+          const w = (col.w0 || (col.lv5 ? 26 : 16)) * (1 - k * 0.6);
           const g = c.createLinearGradient(col.x - w, 0, col.x + w, 0);
           g.addColorStop(0, 'rgba(255,230,120,0)'); g.addColorStop(0.5, col.color ? color : 'rgba(255,250,220,1)'); g.addColorStop(1, 'rgba(255,230,120,0)');
           c.globalAlpha = a; c.fillStyle = g; c.fillRect(col.x - w, 0, w * 2, col.y);
@@ -582,14 +791,14 @@
           for (let i = 0; i < 5; i++) {
             c.rotate(this.t * 4);
             c.beginPath(); c.arc(0, 0, r * (0.4 + i * 0.15), 0, 2.4);
-            c.strokeStyle = i % 2 ? (col.color ? '#ffd0dc' : '#c9a8ff') : col.color || '#7b3cff'; c.lineWidth = 3; c.stroke();
+            c.strokeStyle = i % 2 ? (col.color2 || (col.color ? '#ffd0dc' : '#c9a8ff')) : col.color || '#7b3cff'; c.lineWidth = 3; c.stroke();
           }
           glow(c, col.color || '#7b3cff', 30); circ(c, 0, 0, r * 0.35, '#000'); noGlow(c);
           c.restore(); c.globalAlpha = 1;
         } else if (col.kind === 'rift') {
           // 維度崩解：目標身上裂開一道發光的縫
           c.save(); c.translate(col.x, col.y); c.globalAlpha = a;
-          glow(c, '#2fffc0', 16);
+          glow(c, col.color || '#2fffc0', 16);
           c.beginPath(); c.moveTo(0, -22 * (0.4 + k));
           for (let i = 1; i <= 5; i++) c.lineTo((i % 2 ? 6 : -6) * (1 - k), -22 * (0.4 + k) + i * 9 * (0.4 + k));
           c.strokeStyle = '#e8fff8'; c.lineWidth = 3; c.stroke();
@@ -597,9 +806,26 @@
         } else if (col.kind === 'lance') {
           // 電漿奔流：一道由粗變細的直線
           c.save(); c.globalAlpha = a;
-          glow(c, '#ff5050', 18);
-          line(c, col.x, col.y, col.ex, col.ey, 'rgba(255,80,80,0.6)', (col.lv5 ? 14 : 10) * a);
-          line(c, col.x, col.y, col.ex, col.ey, '#ffe0e0', 3 * a + 1);
+          if (col.style === 2) {
+            // 螺旋奔流：兩股電漿繞著中心線轉
+            const dx = col.ex - col.x, dy = col.ey - col.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+            glow(c, '#ff5050', 14);
+            line(c, col.x, col.y, col.ex, col.ey, '#ffe0e0', 2 * a + 1);
+            for (const ph of [0, Math.PI]) {
+              c.beginPath();
+              for (let i = 0; i <= 48; i++) {
+                const f = i / 48, o = Math.sin(f * L / 9 + ph - this.t * 30) * (col.lv5 ? 9 : 6) * (0.5 + a * 0.5);
+                const px = col.x + dx * f + nx * o, py = col.y + dy * f + ny * o;
+                i ? c.lineTo(px, py) : c.moveTo(px, py);
+              }
+              c.strokeStyle = ph ? '#ffb040' : '#ff5050'; c.lineWidth = 2.5; c.stroke();
+            }
+          } else {
+            const blue = col.style === 1;
+            glow(c, blue ? '#5ab8ff' : '#ff5050', 18);
+            line(c, col.x, col.y, col.ex, col.ey, blue ? 'rgba(90,184,255,0.6)' : 'rgba(255,80,80,0.6)', (col.lv5 ? 14 : 10) * a);
+            line(c, col.x, col.y, col.ex, col.ey, blue ? '#f0faff' : '#ffe0e0', 3 * a + 1);
+          }
           noGlow(c); c.restore(); c.globalAlpha = 1;
         } else if (col.kind === 'hexdome') {
           c.save(); c.translate(col.x, col.y); c.globalAlpha = a * 0.7;
@@ -619,7 +845,18 @@
           c.fillStyle = `rgba(90,30,180,${0.3 * a})`; c.fillRect(0, 0, this.W, this.H);
         } else if (col.kind === 'mark') {
           // 衛星炮瞄準時從天而降的細光
-          c.globalAlpha = 0.5 * a; line(c, col.x, 0, col.x, col.y, '#ffe680', 1.5); c.globalAlpha = 1;
+          c.globalAlpha = 0.5 * a; line(c, col.x, 0, col.x, col.y, col.color || '#ffe680', 1.5); c.globalAlpha = 1;
+        } else if (col.kind === 'laser') {
+          // 雷射掃描：細藍光從天而降，地面一個十字準星
+          c.save(); c.globalAlpha = a;
+          glow(c, '#5af0ff', 16);
+          line(c, col.x, 0, col.x, col.y, 'rgba(90,240,255,0.35)', col.lv5 ? 10 : 7);
+          line(c, col.x, 0, col.x, col.y, '#e8ffff', col.lv5 ? 3 : 2);
+          const R = col.r * (0.6 + k * 0.6);
+          circ(c, col.x, col.y, R, null, '#5af0ff', 1.5);
+          line(c, col.x - R * 1.3, col.y, col.x + R * 1.3, col.y, '#5af0ff', 1);
+          line(c, col.x, col.y - R * 1.3, col.x, col.y + R * 1.3, '#5af0ff', 1);
+          noGlow(c); c.restore(); c.globalAlpha = 1;
         }
       }
       this.columns = this.columns.filter((o) => o.t < o.max);
@@ -643,11 +880,20 @@
           for (let i = 0; i < b.pts.length - 1; i++) {
             const p1 = b.pts[i], p2 = b.pts[i + 1];
             if (i === 0) c.moveTo(p1.x, p1.y);
-            const n = 5;
+            const n = 5, j = b.straight ? 0 : 7;
             for (let k = 1; k <= n; k++) {
-              const x = p1.x + ((p2.x - p1.x) * k) / n + (k < n ? rand(-7, 7) : 0);
-              const y = p1.y + ((p2.y - p1.y) * k) / n + (k < n ? rand(-7, 7) : 0);
+              const x = p1.x + ((p2.x - p1.x) * k) / n + (k < n ? rand(-j, j) : 0);
+              const y = p1.y + ((p2.y - p1.y) * k) / n + (k < n ? rand(-j, j) : 0);
               c.lineTo(x, y);
+            }
+          }
+          // 紫電分岔：每段多長出幾條小分支
+          if (b.fork && !pass) for (let i = 0; i < b.pts.length - 1; i++) {
+            const p1 = b.pts[i], p2 = b.pts[i + 1];
+            for (let f = 0; f < 2; f++) {
+              const k = rand(0.2, 0.8), bx = p1.x + (p2.x - p1.x) * k, by = p1.y + (p2.y - p1.y) * k;
+              const a = Math.atan2(p2.y - p1.y, p2.x - p1.x) + (f ? 1 : -1) * rand(0.5, 1.1), L = rand(10, 20);
+              c.moveTo(bx, by); c.lineTo(bx + Math.cos(a) * L * 0.5 + rand(-3, 3), by + Math.sin(a) * L * 0.5 + rand(-3, 3)); c.lineTo(bx + Math.cos(a) * L, by + Math.sin(a) * L);
             }
           }
           c.strokeStyle = pass ? '#ffffff' : (b.color || (b.lv5 ? '#8fe0ff' : '#4fc3ff'));
@@ -659,11 +905,19 @@
 
       for (const p of this.parts) {
         p.t += dt;
-        if (p.suck) { const k = p.t / p.max; p.x += (p.tx - p.x) * Math.min(1, dt * 6); p.y += (p.ty - p.y) * Math.min(1, dt * 6); c.globalAlpha = 1 - k * 0.5; }
+        if (p.suck) { const k = p.t / p.max, sp = p.fast ? 18 : 6; p.x += (p.tx - p.x) * Math.min(1, dt * sp); p.y += (p.ty - p.y) * Math.min(1, dt * sp); c.globalAlpha = 1 - k * 0.5; }
         else { p.x += p.vx * dt; p.y += p.vy * dt; if (p.grav) p.vy += p.grav * dt; else { p.vx *= 0.94; p.vy *= 0.94; } c.globalAlpha = Math.max(0, 1 - p.t / p.max); }
         if (p.shard) {
           c.save(); c.translate(p.x, p.y); c.rotate(p.ang);
-          poly(c, [[6, 0], [-3, -2.5], [-3, 2.5]], p.color); c.restore();
+          if (p.big) poly(c, [[11, 0], [-4, -3.5], [-4, 3.5]], p.color, '#7fd8ff', 1);
+          else poly(c, [[6, 0], [-3, -2.5], [-3, 2.5]], p.color);
+          c.restore();
+        } else if (p.smoke) {
+          // 煙霧：慢慢變大、變淡
+          circ(c, p.x, p.y, p.size * (1 + p.t / p.max), p.color);
+        } else if (p.streak) {
+          // 火花：沿著飛行方向拉成一條線
+          line(c, p.x, p.y, p.x - p.vx * 0.04, p.y - p.vy * 0.04, p.color, p.size);
         } else { c.fillStyle = p.color; c.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); }
       }
       c.globalAlpha = 1;

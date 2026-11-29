@@ -186,7 +186,12 @@
           <tr><td>攻速</td><td>${d.rate} 次/秒（5級 ${Math.round(d.rate * TD.levelMult(5) * 100) / 100}／10級 ${Math.round(d.rate * TD.levelMult(10) * 100) / 100}）</td></tr>
           <tr><td>射程</td><td>${d.range} 格</td></tr><tr><td>特殊效果</td><td>${d.trait}</td></tr></table>
           <div class="sk"><b>Lv5：${d.skill}</b><br>${d.skillDesc}</div>
-          <div class="sk ult"><b>Lv10 終極：${d.ult}</b><br>${d.ultDesc}</div></div></div>`;
+          <div class="sk ult"><b>Lv10 終極：${d.ult}</b><br>${d.ultDesc}</div></div>
+          <div class="demo">
+            <canvas data-demo="${id}" data-lv="1" width="480" height="210"></canvas>
+            <div class="demo-row"><span>演示等級</span>${[1, 5, 10].map((lv) => `<button data-demolv="${lv}" class="${lv === 1 ? 'on' : ''}">Lv${lv}</button>`).join('')}</div>
+            <div class="demo-row"><span>攻擊特效</span>${TD.FX.NAMES[id].map((nm, i) => `<button data-fx="${i}" class="${TD.FX.get(id) === i ? 'on' : ''}">${'ABC'[i]}．${nm}</button>`).join('')}</div>
+          </div></div>`;
       });
       html += '</div>';
     } else {
@@ -203,12 +208,37 @@
       }
     }
     body.innerHTML = html;
+    if (tab === 'towers') setupDemos(body);
+  }
+
+  // 圖鑑的攻擊演示：滑鼠移上去才播放，移開就停；下面可以切等級和選特效風格
+  function setupDemos(body) {
+    body.querySelectorAll('.demo').forEach((box) => {
+      const cv = box.querySelector('canvas'), type = cv.dataset.demo;
+      TD.Demo.still(cv);
+      cv.addEventListener('mouseenter', () => TD.Demo.play(cv));
+      cv.addEventListener('mouseleave', () => TD.Demo.stop());
+      // 手機、平板沒有滑鼠：點一下播放／停止
+      cv.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') TD.Demo.playing(cv) ? TD.Demo.stop() : TD.Demo.play(cv); });
+      const restart = () => (TD.Demo.playing(cv) ? TD.Demo.play(cv) : TD.Demo.still(cv));
+      box.querySelectorAll('[data-demolv]').forEach((b) => (b.onclick = () => {
+        cv.dataset.lv = b.dataset.demolv;
+        box.querySelectorAll('[data-demolv]').forEach((o) => o.classList.toggle('on', o === b));
+        restart();
+      }));
+      box.querySelectorAll('[data-fx]').forEach((b) => (b.onclick = () => {
+        TD.FX.set(type, +b.dataset.fx);
+        box.querySelectorAll('[data-fx]').forEach((o) => o.classList.toggle('on', o === b));
+        TD.Demo.play(cv); // 選好就直接播給你看
+      }));
+    });
   }
   $('btnCodex').onclick = () => openCodex('towers');
   document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => openCodex(b.dataset.tab)));
   function closeCodex() {
     if ($('codex').classList.contains('hidden')) return;
     $('codex').classList.add('hidden');
+    TD.Demo.stop();
     // 只有「因為打開圖鑑才暫停」的情況，關掉圖鑑才自動繼續
     if (ui.pausedBy === 'codex') { ui.paused = false; ui.pausedBy = null; }
   }

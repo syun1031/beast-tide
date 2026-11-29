@@ -51,14 +51,7 @@
     rrect(c, -b, -b, b * 2, b * 2, s * 0.1, '#141c29', col + '88', 1.5);
     c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = 1;
     c.beginPath(); c.moveTo(-b, 0); c.lineTo(b, 0); c.moveTo(0, -b); c.lineTo(0, b); c.stroke();
-    // 等級燈：1~5 級亮幾格；6~9 級從左邊開始變金色；10 級全部發白光
-    for (let i = 0; i < Math.min(5, level); i++) {
-      const x = -b + s * 0.1 + i * s * 0.15;
-      const fill = level >= 10 ? '#ffffff' : level > 5 && i < level - 5 ? '#ffd84f' : level >= 5 ? '#fff' : col;
-      if (level >= 10) glow(c, col, 6);
-      rrect(c, x, b - s * 0.1, s * 0.09, s * 0.05, 1, fill);
-      noGlow(c);
-    }
+    // 等級改成在畫面上直接寫數字（render.js 的 drawLevel），這裡不再畫等級燈
     const g = disabled ? 0 : 1;
     switch (type) {
       case 'cannon': {
