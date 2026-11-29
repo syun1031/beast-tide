@@ -329,7 +329,7 @@
   TD.DIFFICULTY = {
     easy: { id: 'easy', name: '簡單', hp: 0.9, money: 260, desc: '怪獸血量 90%，起始資金 $260' },
     normal: { id: 'normal', name: '普通', hp: 1.2, money: 200, desc: '怪獸血量 120%，起始資金 $200' },
-    hard: { id: 'hard', name: '困難', hp: 1.6, money: 160, desc: '怪獸血量 160%，起始資金 $160' },
+    hard: { id: 'hard', name: '困難', hp: 1.35, money: 160, desc: '怪獸血量 135%，起始資金 $160' },
   };
 
   TD.MINIONS = ['scuttler', 'dasher', 'rockback', 'splitter', 'regen', 'burrower', 'gloomwing', 'blinker', 'shardwasp'];
