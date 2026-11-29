@@ -263,7 +263,8 @@
         m.ang = p.ang;
         if (m.d >= TD.paths[m.path].length) {
           m.gone = true;
-          const cost = def.leakCost || 1;
+          // 虛空龍王（最終頭目）突破 = 直接失敗；其他菁英怪扣 3 條命
+          const cost = def.mustKill ? this.lives : def.leakCost || 1;
           this.lives -= cost;
           this.stats.leaks[this.wave] = (this.stats.leaks[this.wave] || 0) + cost;
           this.emit({ type: 'leak', mtype: m.type, lives: this.lives, cost });
@@ -334,7 +335,6 @@
           for (const o of this.monsters) {
             if (o.hp <= 0) continue;
             o.hp = Math.min(o.maxHp, o.hp + o.maxHp * 0.15);
-            o.hasteT = 4;
           }
           this.emit({ type: 'roar', x: m.x, y: m.y });
         }

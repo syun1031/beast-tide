@@ -210,15 +210,16 @@
     },
     voiddragon: {
       id: 'voiddragon', name: '虛空龍王', en: 'Void Dragon', rank: 'elite', intro: 50, air: true,
-      hp: 70000, speed: 0.42, armor: 0.3, bounty: 1000, size: 0.7, color: '#7b3cff',
-      feature: '【能力1：相位潛行】每 9 秒進入虛空 2 秒無法被攻擊。【能力2：龍威咆哮】每 12 秒讓全場怪獸回復 15% 血量並加速 40%（4 秒）。',
-      counter: '最終頭目。需要大量對空火力，稜鏡雷射與衛星炮升滿 5 級是關鍵。',
+      hp: 36000, speed: 0.42, armor: 0.3, bounty: 1000, size: 0.7, color: '#7b3cff',
+      feature: '【能力1：相位潛行】每 9 秒進入虛空 2 秒無法被攻擊。【能力2：龍威咆哮】每 12 秒讓全場怪獸回復 15% 血量。【注意】牠一旦突破防線，不管剩幾條命都直接失敗。',
+      counter: '最終頭目，必須擊殺才算勝利。需要大量對空火力，稜鏡雷射與衛星炮升滿 5 級是關鍵；牠潛入虛空時打不到，要趁牠現身時集火。',
       ability: 'void',
     },
   };
 
   // 菁英怪突破防線時扣比較多命
-  ['aegis', 'hexvolt', 'voiddragon'].forEach((id) => (TD.MONSTERS[id].leakCost = 3));
+  ['aegis', 'hexvolt'].forEach((id) => (TD.MONSTERS[id].leakCost = 3));
+  TD.MONSTERS.voiddragon.mustKill = true; // 最終頭目突破＝直接失敗
 
   /* ---------------- 難度 ----------------
    * hp：所有怪獸血量倍率；money：起始資金

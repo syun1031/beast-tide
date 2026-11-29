@@ -85,6 +85,7 @@ function run(style) {
   const g = new TD.Game({ difficulty: q.get('diff') || 'normal' });
   const dt = 1 / 30;
   const log = [];
+  const elite = {}; // 菁英怪的結局：擊殺／突破，以及最低剩多少血
   let tAct = 0;
   while (g.phase !== 'won' && g.phase !== 'lost') {
     if (g.phase === 'build') {
@@ -92,11 +93,19 @@ function run(style) {
       log.push({ w: g.wave + 1, money: Math.floor(g.money), towers: g.towers.length, lv: g.towers.reduce((s, t) => s + t.level, 0) });
       g.startWave();
     }
-    g.update(dt); g.events.length = 0;
+    g.update(dt);
+    for (const e of g.events) {
+      if ((e.type === 'kill' || e.type === 'leak') && TD.MONSTERS[e.mtype].rank === 'elite') elite[e.mtype] = Object.assign(elite[e.mtype] || {}, { result: e.type === 'kill' ? '擊殺' : '突破' });
+    }
+    g.events.length = 0;
+    for (const m of g.monsters) if (m.def.rank === 'elite') {
+      const r = (elite[m.type] = elite[m.type] || { minHp: 1 });
+      r.minHp = Math.min(r.minHp == null ? 1 : r.minHp, m.hp / m.maxHp);
+    }
     tAct += dt;
     if (tAct > 1.5) { tAct = 0; bot(g, style); }
   }
-  return { g, log };
+  return { g, log, elite };
 }
 
 const style = q.get('bot') || 'smart';
@@ -105,7 +114,7 @@ let out = `HP_TIER=${TD.HP_TIER.join(',')}  難度=${q.get('diff') || 'normal'}
 `;
 for (let i = 0; i < runs; i++) {
   const t0 = performance.now();
-  const { g, log } = run(style);
+  const { g, log, elite } = run(style);
   const leaks = [];
   g.stats.leaks.forEach((n, w) => { if (n) leaks.push(`W${w}:${n}`); });
   out += `[${style} #${i + 1}] 結果=${g.phase === 'won' ? '勝利' : '失敗'}  到達第 ${g.wave} 波  剩餘生命 ${g.lives}  擊殺 ${g.stats.kills}  (${Math.round(performance.now() - t0)}ms)\n`;
@@ -113,6 +122,7 @@ for (let i = 0; i < runs; i++) {
   out += '  ' + log.filter((l) => l.w % 5 === 0 || l.w === 1).map((l) => `W${l.w} $${l.money} 塔${l.towers} 總等級${l.lv}`).join(' | ') + '\n';
   const byType = {};
   g.towers.forEach((t) => { byType[t.type] = (byType[t.type] || []); byType[t.type].push(t.level); });
+  out += '  菁英怪：' + Object.entries(elite).map(([k, v]) => `${TD.MONSTERS[k].name}=${v.result || '未結束'}(最低剩 ${Math.round(Math.max(0, v.minHp) * 100)}% 血)`).join('  ') + '\n';
   out += '  最終設施：' + Object.entries(byType).map(([k, v]) => `${TD.TOWERS[k].name}×${v.length}(Lv${v.join(',')})`).join(' ') + '\n\n';
 }
 document.getElementById('out').textContent = out;

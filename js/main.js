@@ -145,7 +145,7 @@
         <tr><td>減傷</td><td>${pct(d.armor)}</td></tr>
         <tr><td>賞金</td><td>$${Math.round(d.bounty * TD.BOUNTY_TIER[tier])}</td></tr>
         <tr><td>登場</td><td>第 ${d.intro} 波${d.rank === 'elite' ? '（只出現這一波）' : ''}</td></tr>
-        <tr><td>突破</td><td>${d.leakCost ? `<b style="color:var(--red)">扣 ${d.leakCost} 條命</b>` : '扣 1 條命'}</td></tr>
+        <tr><td>突破</td><td>${d.mustKill ? '<b style="color:var(--red)">直接失敗</b>' : d.leakCost ? `<b style="color:var(--red)">扣 ${d.leakCost} 條命</b>` : '扣 1 條命'}</td></tr>
       </table>
       <div class="sk" style="--c:${d.color}"><b>特色</b><br>${d.feature}</div>
       <div class="counter"><b>克制辦法：</b>${d.counter}</div>`;
